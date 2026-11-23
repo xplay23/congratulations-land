@@ -75,6 +75,14 @@ export interface StoryPageItem {
   shotType?: string;
   cameraAngle?: string;
   subjectPoseAndGaze?: string;
+  /** S2ED G_i: explicit active entities visible on this page (prevents multi-entity clutter/cloning). */
+  activeEntities?: string[];
+  /** S2ED p_{i-1} -> p_i: inherited & updated time-of-day, lighting, weather, and held props. */
+  continuityState?: string;
+  /** S2ED L_i: explicit spatial layout topology (left/right, foreground/midground/background). */
+  layoutTopology?: string;
+  /** S2ED E_i: emotional/affective expression and body language cues. */
+  affectiveCue?: string;
   companionPresent?: boolean;
   companionInForeground?: boolean;
   textZone?: "left" | "right";
@@ -89,6 +97,8 @@ export interface StoryVisualBible {
   companionLock?: string;
   recurringToyLock?: string;
   keyObjectsLock?: string;
+  /** S2ED Attribute Ownership lock: restricts decorative motifs/patterns to a single carrier to prevent motif bleed. */
+  motifOwnershipLock?: string;
   styleLock: string;
   paletteLock: string;
 }

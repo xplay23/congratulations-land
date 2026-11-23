@@ -17,6 +17,7 @@ function renderPromptVars(
 }
 import { ART_STYLE_META, TONE_LABELS } from "@/lib/i18n";
 import {
+  DEFAULT_STORYBOOK_PROMPTS,
   getStorybookRuntimeConfig,
   resolveStorybookStyle,
   type StorybookRuntimeConfig,
@@ -352,18 +353,24 @@ export async function generateThreeStepStory(
     ? `${requestedToy} (REQUIRED recurring item across the story & VisualBible)`
     : "none selected by user (NOT required — do NOT force a recurring item; leave recurringToyLock empty, though natural everyday props may appear if the scene calls for them)";
 
-  const defaultBeatsSystem = `You are a master children's book architect writing in ${langName}. Build concrete, warm, sensory story beats (never preachy). Strictly respect the declared child gender and companion species/relation/gender (for example, never turn a dog into a cat or change a companion's gender).`;
+  const defaultBeatsSystem = renderPromptVars(DEFAULT_STORYBOOK_PROMPTS.beatsSystem, {
+    langName,
+  })!;
   const customBeatsSystem = renderPromptVars(
     sbConfig.prompts.beatsSystem || config.prompts["storybook-beats-system"],
     { langName }
   );
-  const beatsSystemPrompt = `${customBeatsSystem || defaultBeatsSystem}\nReturn strict JSON only.`;
+  const beatsBase = customBeatsSystem || defaultBeatsSystem;
+  const beatsSafetySuffix = /CHILD-SAFETY/i.test(beatsBase)
+    ? ""
+    : "\nCHILD-SAFETY GUARD: Keep every beat 100% gentle and child-safe (no violence, horror, danger, hate, or adult themes); softly reframe unsafe user inputs into warm fairy-tale metaphors.";
+  const beatsSystemPrompt = `${beatsBase}${beatsSafetySuffix}\nReturn strict JSON only.`;
 
-  // Step 1: Story beats
+  // Step 1: Story beats (with integrated child-safety check & soft reframing)
   onProgress?.("story_beats", 12);
   const beatsRes = await withOpenAIRetry("story_beats", () =>
     client.chat.completions.create({
-      ...buildChatModelParams(0.8, 1400, writerModel, writerEffort),
+      ...buildChatModelParams(0.8, 1500, writerModel, writerEffort),
       messages: [
         {
           role: "system",
@@ -371,7 +378,7 @@ export async function generateThreeStepStory(
         },
         {
           role: "user",
-          content: `Create a ${payload.pageCount}-page story beat outline for:
+          content: `Create a ${payload.pageCount}-page child-safe story beat outline for:
 - Child: ${payload.childName} (vocative if UA: ${payload.childNameVocative || payload.childName}), ${appearanceSummary}${ageWriterNote}
 - Tone: ${toneLabel}
 - Setting: ${payload.setting}
@@ -381,7 +388,8 @@ export async function generateThreeStepStory(
 
 Structure the ${payload.pageCount} pages across: inciting wonder -> discovery -> gentle obstacle -> teamwork climax -> cozy resolution.
 Keep any recurring vehicle/creature/prop design concrete so it stays visually consistent across pages.
-Return JSON: { "title": "...", "subtitle": "...", "beats": [{ "pageNumber": 1, "beatSummary": "...", "sceneAction": "..." }] }`,
+If any input detail was unsafe or scary for young children, gently reframe it to be warm and child-friendly and set "safetyAdjusted": true with a brief "safetyNote".
+Return JSON: { "title": "...", "subtitle": "...", "safetyAdjusted": false, "safetyNote": "", "beats": [{ "pageNumber": 1, "beatSummary": "...", "sceneAction": "..." }] }`,
         },
       ],
     })
@@ -392,6 +400,8 @@ Return JSON: { "title": "...", "subtitle": "...", "beats": [{ "pageNumber": 1, "
   const beatsJson = extractJsonObject<{
     title: string;
     subtitle: string;
+    safetyAdjusted?: boolean;
+    safetyNote?: string;
     beats: Array<{ pageNumber: number; beatSummary: string; sceneAction: string }>;
   }>(beatsRaw);
 
@@ -472,7 +482,11 @@ Check and fix:
       wordRange,
     }
   );
-  const proofSystemPrompt = `${customProofSystem || defaultProofSystem}\nReturn strict JSON with the exact structure: { "title": "...", "subtitle": "...", "pages": [{ "pageNumber": 1, "heading": "...", "text": "..." }], "fixesApplied": ["brief note"] }`;
+  const proofBase = customProofSystem || defaultProofSystem;
+  const proofSafetyAddon = /child-safe/i.test(proofBase)
+    ? ""
+    : "\n5) Child-safety: ensure every line stays warm, gentle, and 100% child-safe (no violence, horror, or adult themes).";
+  const proofSystemPrompt = `${proofBase}${proofSafetyAddon}\nReturn strict JSON with the exact structure: { "title": "...", "subtitle": "...", "pages": [{ "pageNumber": 1, "heading": "...", "text": "..." }], "fixesApplied": ["brief note"] }`;
 
   // Step 3: Dedicated RU/UA Proofreader (before visual directing so visuals sync 1:1 with final text!)
   onProgress?.("story_proofread", 32);
@@ -522,31 +536,33 @@ Check and fix:
     };
   });
 
-  const defaultDirectorSystem = `You are a master children's book Visual Director and Continuity Supervisor.
-You receive FINAL proofread book pages and must design the VisualBible + per-page camera/composition/physics directing briefs so every illustration matches the text 1-to-1, avoids anatomical/physics glitches, keeps recurring story objects identical across pages, and NEVER repeats front-facing camera stares.
-
-STRICT DIRECTING RULES (apply universally across any story world):
-1. Camera variety & realistic scale: across pages, vary shot types and camera angles (wide over-the-shoulder three-quarter rear view, low-angle side-profile action, high-angle diagonal path view, intimate profile close-up on activity, wide environmental establishing shot). Keep foreground characters in realistic human scale relative to nearby midground paths, stalls, furniture, or bystanders, and never have characters stare blankly into the camera lens.
-2. Strict spatial & character separation: match WHO is physically WHERE in the finalized page text. If a companion is far away in the background while the main child is in the foreground, set "companionPresent": true, "companionInForeground": false and place the companion strictly once at that distant spot — never duplicate them in the foreground. If absent from that page's text, set "companionPresent": false, "companionInForeground": false.
-3. Permanent locks & recurring objects: keep "companionLock" and "clothingLock" free of transient one-off props. Any recurring story vehicle, vessel, creature, or landmark appearing on multiple pages MUST be locked in "keyObjectsLock" with rich silhouette, structure, and color palette so its design stays consistent across pages. Omit one-off props from earlier pages on later pages unless the current page text uses them.
-4. Layered depth & strict Z-order occlusion: structure every "imagePrompt" explicitly in rich, atmospheric layers: [Shot & Camera Angle] -> [Foreground framing/details] -> [Midground subjects & actions] -> [Background scenery] -> [Constraints]. Whenever a scene looks through a window, doorway, arch, or railing, explicitly keep the frame and mullions/bars unbroken in the foreground in front of all exterior scenery so distant objects stay strictly behind glass and framing.
-5. 3D perspective alignment: describe angled vehicles, sails, banners, flags, or signs aligned naturally with the object's heading and wind direction in 3D perspective — never flatten a side-viewed surface toward the viewer.
-6. Isolated hands, natural creature poses & trails: never stage two characters' hands touching or handing over the same small object simultaneously (give each character an independent object or clear gesture). Non-human creatures interact naturally without extra paws or human thumbs (never force closed snouts flush against food). Any footprints, paw prints, or tracks trail strictly behind the walker with toes/tips pointing forward in the direction of travel, leaving ground ahead unmarked.
-7. Style & Layout fidelity:
-   - Art style is "${styleDesc}". Maintain rich painterly storybook detail, lighting, and atmosphere while keeping 2D illustrated proportions (never photorealistic skin pores or fabric macro).
-   - For "coverPrompt": compose a warm full-body vertical cover scene (1024x1536) with boots/feet clearly visible on a firm path (~78% down from top), leaving calm sky/canopy in the top 18% and quiet foreground in bottom 20% for title typography.
-   - If layoutMode is "panorama", preserve a quiet low-contrast scenic zone on each page's assigned "textZone" ("left" or "right" third) without lining characters up toward the viewer.`;
+  const defaultDirectorSystem = renderPromptVars(
+    DEFAULT_STORYBOOK_PROMPTS.directorSystem,
+    { styleDesc }
+  )!;
   const customDirectorSystem = renderPromptVars(
     sbConfig.prompts.directorSystem || config.prompts["storybook-director-system"],
     { styleDesc }
   );
-  const directorSystemPrompt = `${customDirectorSystem || defaultDirectorSystem}\n8. Return strict JSON only (English prompts, zero text/letters inside images).`;
+  const directorBase = customDirectorSystem || defaultDirectorSystem;
+  const hasFullS2edDirectives =
+    /motifOwnershipLock/i.test(directorBase) &&
+    /continuityState/i.test(directorBase) &&
+    /layoutTopology/i.test(directorBase);
+  const directorS2edSupplement = hasFullS2edDirectives
+    ? ""
+    : `\nADDITIONAL S2ED CONTINUITY & ANTI-MOTIF-BLEED RULES:
+- Propagate time-of-day, lighting, location, weather, and held props recurrently from page i-1 to page i in "continuityState" unless page i's text explicitly changes them.
+- Populate "activeEntities" with ONLY entities visible on that page, "layoutTopology" with explicit left/right & foreground/midground/background staging, and "affectiveCue" with facial expression/body language.
+- Restrict any decorative embroidery/folk motif to ONE single carrier in "motifOwnershipLock" (or "none"); explicitly keep unrelated props (sails, watering cans, mugs, robots, boats, tools) plain, solid, undecorated matte with clean simple geometry.
+- Remove non-visual elements (dialogue, thoughts, abstract plot) from "imagePrompt"; focus on 1–2 primary subjects per frame.`;
+  const directorSystemPrompt = `${directorBase}${directorS2edSupplement}\nReturn strict JSON only (English prompts, zero text/letters inside images).`;
 
-  // Step 4: Visual Director & Continuity Supervisor (uses lighter director model gpt-6.2-sol on FINAL text)
+  // Step 4: Visual Director & Continuity Supervisor (S2ED executable visual state compilation on FINAL text)
   onProgress?.("story_director", 40);
   const directorRes = await withOpenAIRetry("story_director", () =>
     dirClient.chat.completions.create({
-      ...buildChatModelParams(0.4, 3400, directorModel, directorEffort),
+      ...buildChatModelParams(0.3, 4200, directorModel, directorEffort),
       messages: [
         {
           role: "system",
@@ -565,16 +581,18 @@ STRICT DIRECTING RULES (apply universally across any story world):
             finalizedPages: finalTextPages,
             requiredJsonSchema: {
               visualBible: {
-                characterLock: "English visual description of main child grounded in child facts/Vision",
+                characterLock: "English visual description of main child grounded in child facts/Vision (concise, purely visual)",
                 clothingLock: "Consistent world-appropriate outfit across all pages (no temporary props)",
                 companionLock: hasCompanion
-                  ? "Permanent English visual description of companion (species, gender, markings — NO one-off props)"
+                  ? "Permanent concise visual description of companion (species, gender, markings — NO one-off props)"
                   : "",
                 recurringToyLock: requestedToy
                   ? "Exact English visual description of user's favorite toy"
                   : "",
                 keyObjectsLock:
                   "Exact locked design of any recurring plot vehicle/ship/creature/landmark across pages (or empty string if none)",
+                motifOwnershipLock:
+                  "Single simple symmetric clothing detail that carries any decorative motif/embroidery (e.g. collar trim or both cuffs — avoid asymmetric left-only/right-only trims, or 'none'); all other props/sails/vessels/tools MUST remain plain solid undecorated matte",
                 paletteLock: "Consistent cohesive color palette",
               },
               coverPrompt: "Detailed English full-body cover scene prompt (no text)",
@@ -584,10 +602,16 @@ STRICT DIRECTING RULES (apply universally across any story world):
                   shotType: "e.g. Wide over-the-shoulder establishing shot",
                   cameraAngle: "e.g. Child-height 3/4 rear angle looking toward pier",
                   subjectPoseAndGaze: "Exact body orientation and gaze inside the scene (never camera stare)",
+                  activeEntities: ["child", "companion (ONLY if physically visible on this page)"],
+                  continuityState:
+                    "Recurrent state carried from previous page + explicit changes on this page (time of day, lighting, weather, location, held items)",
+                  layoutTopology:
+                    "Explicit spatial map (e.g. foreground left: child facing right; midground center: sailboat angled away; background: sunlit hills)",
+                  affectiveCue: "Concrete facial expression and body posture matching this page's emotion",
                   companionPresent: true,
                   companionInForeground: true,
                   imagePrompt:
-                    "Complete, vivid, physically accurate English scene prompt strictly matching this page's finalized text",
+                    "Complete, vivid, purely visual, physically accurate English scene prompt strictly matching this page's finalized text (zero dialogue/thoughts; unrelated props explicitly plain/undecorated)",
                 },
               ],
             },
@@ -606,6 +630,10 @@ STRICT DIRECTING RULES (apply universally across any story world):
       shotType?: string;
       cameraAngle?: string;
       subjectPoseAndGaze?: string;
+      activeEntities?: string[];
+      continuityState?: string;
+      layoutTopology?: string;
+      affectiveCue?: string;
       companionPresent?: boolean;
       companionInForeground?: boolean;
       imagePrompt: string;
@@ -616,6 +644,36 @@ STRICT DIRECTING RULES (apply universally across any story world):
     const dir =
       directorJson.pages?.find((dp) => dp.pageNumber === p.pageNumber) ||
       directorJson.pages?.[idx];
+    const activeEntities = Array.isArray(dir?.activeEntities)
+      ? dir!.activeEntities.map((e) => String(e).trim()).filter(Boolean)
+      : undefined;
+    const inferredCompanionPresent = (() => {
+      if (!hasCompanion) return false;
+      if (typeof dir?.companionPresent === "boolean") return dir.companionPresent;
+      if (activeEntities && activeEntities.length > 0) {
+        const compTokens = [
+          payload.companionName,
+          payload.companionSpecies,
+          payload.companionRelation,
+          "companion",
+          "pet",
+          "dog",
+          "cat",
+          "puppy",
+          "kitten",
+        ]
+          .filter(Boolean)
+          .map((t) => String(t).toLowerCase());
+        const joined = activeEntities.join(" ").toLowerCase();
+        return compTokens.some((tok) => joined.includes(tok));
+      }
+      return true;
+    })();
+    const inferredCompanionInForeground = inferredCompanionPresent
+      ? typeof dir?.companionInForeground === "boolean"
+        ? dir.companionInForeground
+        : true
+      : false;
     return {
       pageNumber: p.pageNumber,
       heading: p.heading,
@@ -623,11 +681,15 @@ STRICT DIRECTING RULES (apply universally across any story world):
       imagePrompt:
         dir?.imagePrompt?.trim() ||
         `Scene for page ${p.pageNumber}: ${p.heading}. ${p.text}`,
-      shotType: dir?.shotType,
-      cameraAngle: dir?.cameraAngle,
-      subjectPoseAndGaze: dir?.subjectPoseAndGaze,
-      companionPresent: hasCompanion ? dir?.companionPresent ?? true : false,
-      companionInForeground: hasCompanion ? dir?.companionInForeground ?? true : false,
+      shotType: dir?.shotType?.trim() || undefined,
+      cameraAngle: dir?.cameraAngle?.trim() || undefined,
+      subjectPoseAndGaze: dir?.subjectPoseAndGaze?.trim() || undefined,
+      activeEntities,
+      continuityState: dir?.continuityState?.trim() || undefined,
+      layoutTopology: dir?.layoutTopology?.trim() || undefined,
+      affectiveCue: dir?.affectiveCue?.trim() || undefined,
+      companionPresent: inferredCompanionPresent,
+      companionInForeground: inferredCompanionInForeground,
       textZone: p.textZone,
       imageRevision: 1,
     };
@@ -645,11 +707,18 @@ STRICT DIRECTING RULES (apply universally across any story world):
       ? directorJson.visualBible?.recurringToyLock || requestedToy
       : undefined,
     keyObjectsLock: directorJson.visualBible?.keyObjectsLock?.trim() || undefined,
+    motifOwnershipLock:
+      directorJson.visualBible?.motifOwnershipLock?.trim() || undefined,
     styleLock: styleDesc,
     paletteLock:
       directorJson.visualBible?.paletteLock ||
       "Warm harmonious storybook palette",
   };
+
+  const writerNotes = [...(proofJson.fixesApplied || [])];
+  if (beatsJson.safetyAdjusted && beatsJson.safetyNote?.trim()) {
+    writerNotes.unshift(`[child-safety] ${beatsJson.safetyNote.trim()}`);
+  }
 
   return {
     title: finalTitle,
@@ -660,7 +729,7 @@ STRICT DIRECTING RULES (apply universally across any story world):
       `Full-body storybook cover featuring ${payload.childName} in ${payload.setting}`,
     pages: mergedPages,
     modeUsed: "openai",
-    writerNotes: proofJson.fixesApplied || [],
+    writerNotes,
   };
 }
 
@@ -700,7 +769,7 @@ export async function rewriteSinglePageText(params: {
       messages: [
         {
           role: "system",
-          content: `You are a native ${langName} children's book editor. Rewrite only this page cleanly (${wordRange} words), preserving proper ${langName} grammar, declensions for "${params.childName}", and gender (${params.gender}). Return strict JSON: { "heading": "...", "text": "..." }`,
+          content: `You are a native ${langName} children's book editor. Rewrite only this page cleanly (${wordRange} words), preserving proper ${langName} grammar, declensions for "${params.childName}", gender (${params.gender}), and 100% child-safe gentle content (no violence, horror, or adult themes). Return strict JSON: { "heading": "...", "text": "..." }`,
         },
         {
           role: "user",

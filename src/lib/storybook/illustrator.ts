@@ -11,6 +11,7 @@ import {
 import { resolveUploadPath } from "@/lib/storage";
 import type { AiCostTracker } from "@/lib/ai-cost";
 import {
+  DEFAULT_STORYBOOK_PROMPTS,
   getStorybookRuntimeConfig,
   resolveMediumTranslationRule,
   resolveNegativeRules,
@@ -116,7 +117,49 @@ async function saveImageResponseToFile(
   throw new Error("Image response contained neither b64_json nor url");
 }
 
-function buildIllustrationPrompt(params: {
+function isReadableImageFile(filePath?: string | null): filePath is string {
+  if (!filePath) return false;
+  try {
+    return fs.statSync(filePath).size > 256;
+  } catch {
+    return false;
+  }
+}
+
+async function toVisionThumbnailDataUrl(
+  filePath: string,
+  maxDim = 512,
+  quality = 80
+): Promise<string | null> {
+  if (!isReadableImageFile(filePath)) return null;
+  try {
+    const buf = await sharp(filePath)
+      .resize(maxDim, maxDim, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality, mozjpeg: true })
+      .toBuffer();
+    return `data:image/jpeg;base64,${buf.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+function parseJsonLoose<T>(raw: string): T | null {
+  const cleaned = raw
+    .trim()
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```$/i, "");
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1)) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function buildIllustrationPrompt(params: {
   scenePrompt: string;
   visualBible: StoryVisualBible;
   styleConfig: StorybookStyleConfig;
@@ -126,8 +169,14 @@ function buildIllustrationPrompt(params: {
   shotType?: string;
   cameraAngle?: string;
   subjectPoseAndGaze?: string;
+  activeEntities?: string[];
+  continuityState?: string;
+  layoutTopology?: string;
+  affectiveCue?: string;
   companionPresent?: boolean;
   companionInForeground?: boolean;
+  hasCompanionRef?: boolean;
+  hasStyleRef?: boolean;
 }): string {
   const {
     scenePrompt,
@@ -139,12 +188,33 @@ function buildIllustrationPrompt(params: {
     shotType,
     cameraAngle,
     subjectPoseAndGaze,
+    activeEntities,
+    continuityState,
+    layoutTopology,
+    affectiveCue,
     companionPresent,
     companionInForeground,
+    hasCompanionRef,
+    hasStyleRef,
   } = params;
+
+  const refRoleLines = [
+    "Image 1 (anchor.png) is the CHILD CHARACTER REFERENCE ONLY (preserve facial features, hair color/style, eyewear, and outfit palette — NEVER copy a front-facing studio pose or camera stare).",
+  ];
+  if (hasCompanionRef) {
+    refRoleLines.push(
+      "Image 2 (companion_anchor.png) is the COMPANION CHARACTER REFERENCE ONLY (preserve exact species, coat markings/hair, and outfit — NEVER copy its studio pose)."
+    );
+  }
+  if (hasStyleRef) {
+    refRoleLines.push(
+      "The FINAL attached image (style_ref.png) is a STYLE & MEDIUM REFERENCE ONLY (match painterly brushwork, line/shading weight, and color richness across the book — NEVER copy its pose, composition, framing, props, decorative motifs, lighting time-of-day, or background scenery)."
+    );
+  }
+
   const parts = [
     `Style: ${visualBible.styleLock}. Palette: ${visualBible.paletteLock}.`,
-    `IDENTITY REFERENCE RULE: Use attached reference portrait(s) strictly for facial features, hair/fur color & markings, eyewear, and outfit palette — NEVER copy a front-facing studio pose or camera stare.`,
+    `REFERENCE ROLES (strict): ${refRoleLines.join(" ")}`,
     `Camera & Depth Staging: ${
       [shotType, cameraAngle, subjectPoseAndGaze].filter(Boolean).join(" | ") ||
       "Natural cinematic storybook framing with clear foreground, midground, and background separation"
@@ -172,6 +242,32 @@ function buildIllustrationPrompt(params: {
     );
   }
 
+  const motifOwner = visualBible.motifOwnershipLock?.trim();
+  if (motifOwner && motifOwner.toLowerCase() !== "none") {
+    parts.push(
+      `Motif ownership lock (anti-motif-bleed): decorative embroidery or folk motifs belong STRICTLY to ${motifOwner} and NOWHERE ELSE. Keep all unrelated surfaces and everyday props (sails, watering cans, mugs, robots, boats, tools, furniture) plain, solid, undecorated matte with clean simple geometry (e.g. a watering can has one rear handle and one front spout).`
+    );
+  } else {
+    parts.push(
+      `Prop cleanliness (anti-motif-bleed): keep everyday props and large surfaces (sails, watering cans, mugs, robots, boats, tools) plain, solid, undecorated matte with clean simple geometry (single handle, single spout) — do not repeat clothing patterns onto props.`
+    );
+  }
+
+  if (!isCover && activeEntities && activeEntities.length > 0) {
+    parts.push(
+      `Active entities in this frame (depict ONLY these subjects — do not invent extra recurring characters): ${activeEntities.join(", ")}.`
+    );
+  }
+  if (!isCover && continuityState) {
+    parts.push(`Continuity state (time/light/weather/props): ${continuityState}.`);
+  }
+  if (!isCover && layoutTopology) {
+    parts.push(`Spatial layout topology: ${layoutTopology}.`);
+  }
+  if (!isCover && affectiveCue) {
+    parts.push(`Character emotion & expression: ${affectiveCue}.`);
+  }
+
   parts.push(
     `Scene action (keep each character's hands separated on independent objects — no shared two-person hand-offs on one small item): ${scenePrompt}.`
   );
@@ -190,7 +286,7 @@ function buildIllustrationPrompt(params: {
   const antiRipple = resolveNegativeRules(styleConfig);
 
   parts.push(
-    `CRITICAL RULES: Single continuous seamless full-bleed artwork only. ${antiRipple} NO book fold, NO central crease, NO split screens, NO collage panels, NO borders or frames, NO letters or text inside the image.`
+    `CRITICAL RULES: Single continuous seamless full-bleed artwork only. CHILD-SAFE ONLY (warm, gentle, age-appropriate children's illustration). ${antiRipple} NO book fold, NO central crease, NO split screens, NO collage panels, NO borders or frames, NO letters or text inside the image.`
   );
 
   return parts.join(" ");
@@ -353,6 +449,7 @@ export async function generateCompanionAnchor(params: {
 async function generateSceneWithReferences(params: {
   anchorPath: string;
   companionAnchorPath: string | null;
+  styleRefPath?: string | null;
   prompt: string;
   outPath: string;
   size: "1024x1024" | "1536x1024" | "1024x1536";
@@ -370,9 +467,17 @@ async function generateSceneWithReferences(params: {
   const anchorBuf = fs.readFileSync(params.anchorPath);
   const refs = [await toFile(anchorBuf, "anchor.png", { type: "image/png" })];
 
-  if (params.companionAnchorPath && fs.existsSync(params.companionAnchorPath)) {
+  if (isReadableImageFile(params.companionAnchorPath)) {
     const compBuf = fs.readFileSync(params.companionAnchorPath);
     refs.push(await toFile(compBuf, "companion_anchor.png", { type: "image/png" }));
+  }
+
+  if (
+    config.storybookStyleRefEnabled &&
+    isReadableImageFile(params.styleRefPath)
+  ) {
+    const styleBuf = fs.readFileSync(params.styleRefPath);
+    refs.push(await toFile(styleBuf, "style_ref.png", { type: "image/png" }));
   }
 
   const res = await withOpenAIRetry(`scene_${params.size}`, () =>
@@ -396,13 +501,132 @@ async function generateSceneWithReferences(params: {
 }
 
 /**
- * Lightweight Vision QA gate (gpt-6.2-sol) that checks generated artwork for universal
- * defects (depth/occlusion errors, flattened perspective, hand/limb glitches, text/spatial
- * mismatch, or split panels) and performs at most 1 targeted regeneration if needed.
+ * Pairwise A vs B Vision judge (BookAgent Best-of-N safeguard): ensures a QA/TCC
+ * regeneration never blindly overwrites a better original illustration.
+ */
+async function selectBetterCandidateImage(params: {
+  anchorPath: string;
+  companionAnchorPath: string | null;
+  contextRefPath?: string | null;
+  originalPath: string;
+  candidatePath: string;
+  expectedSummary: string;
+  requestedFix: string;
+  fallbackWinner?: "A" | "B";
+  costTracker?: AiCostTracker;
+  costStep?: string;
+}): Promise<"A" | "B"> {
+  const fallback = params.fallbackWinner ?? "A";
+  const { directorClient: client, config } = await getCmsOpenAIRuntime();
+  if (!client) return fallback;
+
+  try {
+    const [anchorUrl, compUrl, ctxUrl, imgA, imgB] = await Promise.all([
+      toVisionThumbnailDataUrl(params.anchorPath, 384, 78),
+      params.companionAnchorPath
+        ? toVisionThumbnailDataUrl(params.companionAnchorPath, 384, 78)
+        : Promise.resolve(null),
+      params.contextRefPath
+        ? toVisionThumbnailDataUrl(params.contextRefPath, 384, 78)
+        : Promise.resolve(null),
+      toVisionThumbnailDataUrl(params.originalPath, 512, 80),
+      toVisionThumbnailDataUrl(params.candidatePath, 512, 80),
+    ]);
+    if (!imgA || !imgB) return fallback;
+
+    const content: Array<
+      { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }
+    > = [
+      {
+        type: "text",
+        text: `Compare TWO children's book illustration candidates (Image A = original attempt, Image B = repaired attempt) for this scene:
+Expected scene: ${params.expectedSummary}
+Defect that Image B tried to fix: ${params.requestedFix}
+
+Pick the OVERALL BETTER illustration considering (in strict priority order):
+1) CHILD-SAFETY VETO: if one image has anything frightening, violent, or unsafe for young children and the other is safe, ALWAYS choose the safe image.
+2) Identity & series consistency with the attached canonical character reference(s) and book cover style context (if attached).
+3) Whether the requested defect is genuinely fixed without introducing new anatomy, occlusion, motif-bleed, or text defects.
+4) Artistic quality and fidelity to the scene text.
+
+Return strict JSON ONLY: { "winner": "A" | "B", "reason": "brief 1-sentence reason" }`,
+      },
+    ];
+    if (anchorUrl) {
+      content.push({ type: "text", text: "[CHILD CANONICAL REFERENCE]" });
+      content.push({ type: "image_url", image_url: { url: anchorUrl } });
+    }
+    if (compUrl) {
+      content.push({ type: "text", text: "[COMPANION CANONICAL REFERENCE]" });
+      content.push({ type: "image_url", image_url: { url: compUrl } });
+    }
+    if (ctxUrl) {
+      content.push({ type: "text", text: "[BOOK COVER / SERIES STYLE CONTEXT]" });
+      content.push({ type: "image_url", image_url: { url: ctxUrl } });
+    }
+    content.push({ type: "text", text: "[IMAGE A — ORIGINAL ATTEMPT]" });
+    content.push({ type: "image_url", image_url: { url: imgA } });
+    content.push({ type: "text", text: "[IMAGE B — REPAIRED ATTEMPT]" });
+    content.push({ type: "image_url", image_url: { url: imgB } });
+
+    const res = await withOpenAIRetry("vision_qa_compare", () =>
+      client.chat.completions.create({
+        ...buildChatModelParams(
+          0.1,
+          250,
+          config.storybookDirectorModel,
+          config.storybookDirectorReasoningEffort
+        ),
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are a strict children's book art director choosing the better of two illustration candidates. Return strict JSON only.",
+          },
+          { role: "user", content },
+        ],
+      })
+    );
+    params.costTracker?.addChatUsage(
+      params.costStep || "vision_qa_compare",
+      config.storybookDirectorModel,
+      res.usage,
+      true
+    );
+
+    const parsed = parseJsonLoose<{ winner?: string; reason?: string }>(
+      res.choices[0]?.message?.content || ""
+    );
+    const verdict = parsed?.winner?.trim().toUpperCase();
+    if (verdict === "A") {
+      console.info(
+        `[vision-qa] kept original attempt A for ${path.basename(params.originalPath)}: ${parsed?.reason || "original scored higher"}`
+      );
+      return "A";
+    }
+    if (verdict === "B") {
+      return "B";
+    }
+    return fallback;
+  } catch (err) {
+    console.warn(`[vision-qa] pairwise comparison failed, falling back to ${fallback}:`, err);
+    return fallback;
+  }
+}
+
+/**
+ * Identity-aware Vision QA gate (gpt-6.2-sol): inspects generated artwork TOGETHER with
+ * the canonical character reference portrait(s) for identity drift, motif bleed,
+ * depth/occlusion errors, prop geometry, hand/limb glitches, and format/safety issues,
+ * then performs at most 1 targeted regeneration with Best-of-2 selection.
  */
 async function verifyAndRepairSceneImage(params: {
   anchorPath: string;
   companionAnchorPath: string | null;
+  /** Companion reference passed to Vision QA even when companion is distant (not attached to images.edit). */
+  qaCompanionAnchorPath?: string | null;
+  styleRefPath?: string | null;
+  visualBible?: StoryVisualBible;
   prompt: string;
   outPath: string;
   size: "1024x1024" | "1536x1024" | "1024x1536";
@@ -413,6 +637,7 @@ async function verifyAndRepairSceneImage(params: {
   await generateSceneWithReferences({
     anchorPath: params.anchorPath,
     companionAnchorPath: params.companionAnchorPath,
+    styleRefPath: params.styleRefPath,
     prompt: params.prompt,
     outPath: params.outPath,
     size: params.size,
@@ -425,25 +650,68 @@ async function verifyAndRepairSceneImage(params: {
     return;
   }
 
-  if (!client || !fs.existsSync(params.outPath)) {
+  if (!client || !isReadableImageFile(params.outPath)) {
     return;
   }
 
   try {
-    const imgBuf = fs.readFileSync(params.outPath);
-    const dataUrl = `data:image/png;base64,${imgBuf.toString("base64")}`;
+    const qaCompanionRef = params.qaCompanionAnchorPath ?? params.companionAnchorPath;
+    const [pageDataUrl, anchorDataUrl, companionDataUrl] = await Promise.all([
+      toVisionThumbnailDataUrl(params.outPath, 768, 84),
+      toVisionThumbnailDataUrl(params.anchorPath, 448, 78),
+      qaCompanionRef
+        ? toVisionThumbnailDataUrl(qaCompanionRef, 448, 78)
+        : Promise.resolve(null),
+    ]);
+    if (!pageDataUrl) return;
+
     const directorModel = config.storybookDirectorModel;
     const directorEffort = config.storybookDirectorReasoningEffort;
     const sbConfig = await getStorybookRuntimeConfig();
     const qaPromptCustom =
       sbConfig.prompts.visionQa?.trim() || config.prompts["storybook-vision-qa"]?.trim();
-    const qaChecklist =
-      qaPromptCustom ||
-      `Check for ANY major defect in these 4 categories:
-1) Depth/Occlusion/Perspective: e.g. distant outdoor objects crossing in front of indoor window bars/frames, flattened billboard sails on angled vehicles, or footprints pointing backwards.
-2) Anatomy & Hands: extra/missing limbs, fused fingers gripping one shared item, mutated animal paws.
-3) Spatial/Story Mismatch: duplicate character clone in foreground when meant to be distant, wrong pet species, or missing core scene subject.
-4) Format: split panels, collage borders, or visible text/letters inside the artwork.`;
+    const qaBase = qaPromptCustom || DEFAULT_STORYBOOK_PROMPTS.visionQa;
+    const qaIdentityAddon =
+      /Identity Fidelity|Motif Bleed/i.test(qaBase)
+        ? ""
+        : `\n5) Identity Fidelity vs attached reference portrait(s): verify child hair/eyes/glasses/outfit colors and companion species/coat match the reference(s).\n6) Motif Bleed & Prop Geometry: reject clothing patterns leaking onto unrelated props (sails, mugs, watering cans, robots) or mutated prop handles/spouts.`;
+
+    const visualContextLines = [
+      `Expected scene summary: ${params.expectedSummary}`,
+      params.visualBible?.clothingLock
+        ? `Locked outfit: ${params.visualBible.clothingLock}`
+        : null,
+      params.visualBible?.motifOwnershipLock
+        ? `Motif ownership lock: ${params.visualBible.motifOwnershipLock}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const userContent: Array<
+      { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }
+    > = [
+      {
+        type: "text",
+        text: `${visualContextLines}
+${qaBase}${qaIdentityAddon}
+
+Scoring: "score" is 0.0 to 1.0 (score >= 0.75 => passed=true; score < 0.75 => passed=false).
+Return ONLY valid JSON:
+{ "passed": true/false, "score": 0.9, "defectFix": "concise 1-sentence English visual fix instruction if passed=false, else empty string" }`,
+      },
+    ];
+    if (anchorDataUrl) {
+      userContent.push({ type: "text", text: "[CHILD CANONICAL REFERENCE]" });
+      userContent.push({ type: "image_url", image_url: { url: anchorDataUrl } });
+    }
+    if (companionDataUrl) {
+      userContent.push({ type: "text", text: "[COMPANION CANONICAL REFERENCE]" });
+      userContent.push({ type: "image_url", image_url: { url: companionDataUrl } });
+    }
+    userContent.push({ type: "text", text: "[GENERATED ILLUSTRATION TO INSPECT]" });
+    userContent.push({ type: "image_url", image_url: { url: pageDataUrl } });
+
     const qaRes = await withOpenAIRetry("vision_qa", () =>
       client.chat.completions.create({
         ...buildChatModelParams(0.1, 450, directorModel, directorEffort),
@@ -451,52 +719,67 @@ async function verifyAndRepairSceneImage(params: {
           {
             role: "system",
             content:
-              "You are a strict children's book art QA reviewer. Inspect the illustration for major objective defects only. Minor stylistic variations are fine. Return strict JSON only.",
+              "You are a strict children's book art QA and identity director. Inspect the generated illustration against the canonical reference portrait(s) for major objective defects only. NEVER fail an image over tiny handedness or micro-trim nitpicks (such as left-vs-right cuff embroidery placement or minor pose/shade variations) — reject ONLY clear defects (wrong face/hair/glasses/species, motif bleeding onto unrelated props, broken prop geometry, anatomy/occlusion errors, duplicate clones, split panels, visible text, or unsafe content). Return strict JSON only.",
           },
           {
             role: "user",
-            content: [
-              {
-                type: "text",
-                text: `Expected scene summary: ${params.expectedSummary}
-${qaChecklist}
-
-Return ONLY valid JSON:
-{ "passed": true/false, "defectFix": "concise 1-sentence English visual fix instruction if passed=false, else empty string" }`,
-              },
-              { type: "image_url", image_url: { url: dataUrl } },
-            ],
+            content: userContent,
           },
         ],
       })
     );
     params.costTracker?.addChatUsage("vision_qa", directorModel, qaRes.usage, true);
 
-    const raw = (qaRes.choices[0]?.message?.content || "")
-      .trim()
-      .replace(/^```json\s*/i, "")
-      .replace(/^```\s*/i, "")
-      .replace(/\s*```$/i, "");
-    const start = raw.indexOf("{");
-    const end = raw.lastIndexOf("}");
-    if (start === -1 || end <= start) return;
-    const qa = JSON.parse(raw.slice(start, end + 1)) as {
+    const qa = parseJsonLoose<{
       passed?: boolean;
+      score?: number;
       defectFix?: string;
-    };
+    }>(qaRes.choices[0]?.message?.content || "");
+    if (!qa) return;
 
-    if (qa.passed === false && qa.defectFix?.trim()) {
-      console.warn(`[vision-qa] regenerating ${path.basename(params.outPath)}: ${qa.defectFix}`);
-      await generateSceneWithReferences({
-        anchorPath: params.anchorPath,
-        companionAnchorPath: params.companionAnchorPath,
-        prompt: `${params.prompt} CRITICAL VISUAL FIX: ${qa.defectFix.trim()}`,
-        outPath: params.outPath,
-        size: params.size,
-        costTracker: params.costTracker,
-        costStep: `${params.costStep || "scene"}_qa_repair`,
-        isQaRetry: true,
-      });
+    const failedByScore = typeof qa.score === "number" && Number.isFinite(qa.score) && qa.score < 0.75;
+    if (qa.passed === false || failedByScore) {
+      const fixText =
+        qa.defectFix?.trim() ||
+        "Preserve exact child and companion identity from canonical references, keep all props plain and anatomically accurate, avoid motif bleed or text, and keep the artwork 100% child-safe.";
+      console.warn(
+        `[vision-qa] regenerating ${path.basename(params.outPath)} (score=${qa.score ?? "n/a"}): ${fixText}`
+      );
+      const candidatePath = `${params.outPath}.qa_candidate.png`;
+      try {
+        await generateSceneWithReferences({
+          anchorPath: params.anchorPath,
+          companionAnchorPath: params.companionAnchorPath,
+          styleRefPath: params.styleRefPath,
+          prompt: `${params.prompt} CRITICAL VISUAL FIX: ${fixText}`,
+          outPath: candidatePath,
+          size: params.size,
+          costTracker: params.costTracker,
+          costStep: `${params.costStep || "scene"}_qa_repair`,
+          isQaRetry: true,
+        });
+
+        const winner = await selectBetterCandidateImage({
+          anchorPath: params.anchorPath,
+          companionAnchorPath: qaCompanionRef,
+          contextRefPath: params.styleRefPath,
+          originalPath: params.outPath,
+          candidatePath,
+          expectedSummary: params.expectedSummary,
+          requestedFix: fixText,
+          fallbackWinner: "B",
+          costTracker: params.costTracker,
+          costStep: `${params.costStep || "scene"}_qa_compare`,
+        });
+
+        if (winner === "B" && isReadableImageFile(candidatePath)) {
+          fs.renameSync(candidatePath, params.outPath);
+        }
+      } finally {
+        if (fs.existsSync(candidatePath)) {
+          fs.unlinkSync(candidatePath);
+        }
+      }
     }
   } catch (qaErr) {
     console.warn("[vision-qa] skipped due to transient error:", qaErr);
@@ -512,6 +795,8 @@ async function renderSingleBookPage(params: {
   styleConfig: StorybookStyleConfig;
   anchorPath: string;
   companionAnchorPath: string | null;
+  styleRefPath: string | null;
+  styleRefEnabled: boolean;
   cleanDir: string;
   previewDir: string;
   client: OpenAI | null;
@@ -524,6 +809,8 @@ async function renderSingleBookPage(params: {
     styleConfig,
     anchorPath,
     companionAnchorPath,
+    styleRefPath,
+    styleRefEnabled,
     cleanDir,
     previewDir,
     client,
@@ -544,6 +831,19 @@ async function renderSingleBookPage(params: {
       page.pageNumber
     );
   } else {
+    const hasCompanionFile = isReadableImageFile(companionAnchorPath);
+    const useCompanionRef =
+      page.companionPresent !== false &&
+      page.companionInForeground !== false &&
+      hasCompanionFile;
+    const qaCompanionRef =
+      page.companionPresent !== false && hasCompanionFile
+        ? companionAnchorPath
+        : null;
+    const effectiveStyleRef =
+      styleRefEnabled && isReadableImageFile(styleRefPath)
+        ? styleRefPath
+        : null;
     const prompt = buildIllustrationPrompt({
       scenePrompt: page.imagePrompt,
       visualBible,
@@ -553,14 +853,21 @@ async function renderSingleBookPage(params: {
       shotType: page.shotType,
       cameraAngle: page.cameraAngle,
       subjectPoseAndGaze: page.subjectPoseAndGaze,
+      activeEntities: page.activeEntities,
+      continuityState: page.continuityState,
+      layoutTopology: page.layoutTopology,
+      affectiveCue: page.affectiveCue,
       companionPresent: page.companionPresent,
       companionInForeground: page.companionInForeground,
+      hasCompanionRef: useCompanionRef,
+      hasStyleRef: Boolean(effectiveStyleRef),
     });
-    const useCompanionRef =
-      page.companionPresent !== false && page.companionInForeground !== false;
     await verifyAndRepairSceneImage({
       anchorPath,
       companionAnchorPath: useCompanionRef ? companionAnchorPath : null,
+      qaCompanionAnchorPath: qaCompanionRef,
+      styleRefPath: effectiveStyleRef,
+      visualBible,
       prompt,
       outPath: cleanPath,
       size,
@@ -600,7 +907,7 @@ export async function generatePreviewBookIllustrations(params: {
   coverPreviewFile: string;
   pages: StoryPageItem[];
 }> {
-  const [{ imageClient: client }, sbConfig] = await Promise.all([
+  const [{ imageClient: client, config }, sbConfig] = await Promise.all([
     getCmsOpenAIRuntime(),
     getStorybookRuntimeConfig(),
   ]);
@@ -622,12 +929,17 @@ export async function generatePreviewBookIllustrations(params: {
   const coverCleanPath = path.join(params.cleanDir, coverCleanFile);
   const coverPreviewPath = path.join(params.previewDir, coverPreviewFile);
 
+  const hasCoverCompanionRef = Boolean(
+    params.companionAnchorPath && fs.existsSync(params.companionAnchorPath)
+  );
   const coverFullPrompt = buildIllustrationPrompt({
     scenePrompt: params.coverPrompt,
     visualBible: params.visualBible,
     styleConfig,
     layoutMode: "classic",
     isCover: true,
+    hasCompanionRef: hasCoverCompanionRef,
+    hasStyleRef: false,
   });
 
   if (!client) {
@@ -642,6 +954,8 @@ export async function generatePreviewBookIllustrations(params: {
     await verifyAndRepairSceneImage({
       anchorPath: params.anchorPath,
       companionAnchorPath: params.companionAnchorPath,
+      styleRefPath: null,
+      visualBible: params.visualBible,
       prompt: coverFullPrompt,
       outPath: coverCleanPath,
       size: "1024x1536",
@@ -668,6 +982,8 @@ export async function generatePreviewBookIllustrations(params: {
         styleConfig,
         anchorPath: params.anchorPath,
         companionAnchorPath: params.companionAnchorPath,
+        styleRefPath: coverCleanPath,
+        styleRefEnabled: config.storybookStyleRefEnabled,
         cleanDir: params.cleanDir,
         previewDir: params.previewDir,
         client,
@@ -689,7 +1005,7 @@ export async function generatePreviewBookIllustrations(params: {
 
 /**
  * Stage 2 (post-payment finalization / resume): renders any page missing its clean/preview artwork
- * using the stored canonical anchor & Visual Bible, invoking `onPageComplete` right after each page.
+ * using the stored canonical anchor, cover style reference & Visual Bible, invoking `onPageComplete` right after each page.
  */
 export async function generateRemainingBookIllustrations(params: {
   payload: StorybookOrderPayload;
@@ -697,6 +1013,7 @@ export async function generateRemainingBookIllustrations(params: {
   pages: StoryPageItem[];
   anchorPath: string;
   companionAnchorPath: string | null;
+  coverCleanPath?: string | null;
   cleanDir: string;
   previewDir: string;
   onPageComplete?: (
@@ -706,12 +1023,14 @@ export async function generateRemainingBookIllustrations(params: {
   ) => void;
   costTracker?: AiCostTracker;
 }): Promise<StoryPageItem[]> {
-  const [{ imageClient: client }, sbConfig] = await Promise.all([
+  const [{ imageClient: client, config }, sbConfig] = await Promise.all([
     getCmsOpenAIRuntime(),
     getStorybookRuntimeConfig(),
   ]);
   const styleConfig = resolveStorybookStyle(sbConfig, params.payload.artStyle);
   const updatedPages: StoryPageItem[] = params.pages.map((p) => ({ ...p }));
+  const resolvedStyleRefPath =
+    params.coverCleanPath ?? path.join(params.cleanDir, "cover.png");
 
   const pendingIndices = updatedPages
     .map((p, idx) => {
@@ -743,6 +1062,8 @@ export async function generateRemainingBookIllustrations(params: {
         styleConfig,
         anchorPath: params.anchorPath,
         companionAnchorPath: params.companionAnchorPath,
+        styleRefPath: resolvedStyleRefPath,
+        styleRefEnabled: config.storybookStyleRefEnabled,
         cleanDir: params.cleanDir,
         previewDir: params.previewDir,
         client,
@@ -763,6 +1084,311 @@ export async function generateRemainingBookIllustrations(params: {
 }
 
 /**
+ * Whole-book Sequence Director (BookAgent TCC paradigm): inspects thumbnail views of
+ * the canonical anchor, cover, and ALL illustrated pages in ONE multimodal Vision pass
+ * to detect cross-page identity/prop/style drift, then repairs at most 1 outlier page
+ * with pairwise A vs B verification so the book can only improve.
+ */
+export async function runSequenceConsistencyCheckAndRepair(params: {
+  payload: StorybookOrderPayload;
+  visualBible: StoryVisualBible;
+  pages: StoryPageItem[];
+  anchorPath: string;
+  companionAnchorPath: string | null;
+  coverCleanPath?: string | null;
+  cleanDir: string;
+  previewDir: string;
+  costTracker?: AiCostTracker;
+}): Promise<{
+  pages: StoryPageItem[];
+  sequenceScore?: number;
+  sequenceIssues?: string[];
+  repairedPageNumber?: number;
+}> {
+  const [{ directorClient, imageClient, config }, sbConfig] = await Promise.all([
+    getCmsOpenAIRuntime(),
+    getStorybookRuntimeConfig(),
+  ]);
+  const updatedPages: StoryPageItem[] = params.pages.map((p) => ({ ...p }));
+
+  if (
+    !config.storybookSequenceQaEnabled ||
+    !directorClient ||
+    !imageClient ||
+    updatedPages.length < 2
+  ) {
+    return { pages: updatedPages };
+  }
+
+  try {
+    const resolvedCoverPath =
+      params.coverCleanPath ?? path.join(params.cleanDir, "cover.png");
+    const [anchorThumb, compThumb, coverThumb] = await Promise.all([
+      toVisionThumbnailDataUrl(params.anchorPath, 384, 78),
+      params.companionAnchorPath
+        ? toVisionThumbnailDataUrl(params.companionAnchorPath, 384, 78)
+        : Promise.resolve(null),
+      toVisionThumbnailDataUrl(resolvedCoverPath, 384, 78),
+    ]);
+
+    const pageThumbs = await Promise.all(
+      updatedPages.map(async (p) => {
+        if (!p.cleanImageFile) return null;
+        const full = path.join(params.cleanDir, p.cleanImageFile);
+        const url = await toVisionThumbnailDataUrl(full, 448, 78);
+        return url ? { page: p, url } : null;
+      })
+    );
+    const validPages = pageThumbs.filter(
+      (x): x is { page: StoryPageItem; url: string } => Boolean(x)
+    );
+    if (validPages.length < 2) {
+      return { pages: updatedPages };
+    }
+
+    const content: Array<
+      { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }
+    > = [
+      {
+        type: "text",
+        text: `You are the SEQUENCE DIRECTOR for a children's picture book. Inspect the ENTIRE sequence of illustrations together against the canonical reference(s) and VisualBible:
+- Main character: ${params.visualBible.characterLock}
+- Locked outfit: ${params.visualBible.clothingLock}
+${params.visualBible.companionLock ? `- Companion: ${params.visualBible.companionLock}` : ""}
+${params.visualBible.keyObjectsLock ? `- Recurring story object(s): ${params.visualBible.keyObjectsLock}` : ""}
+${params.visualBible.motifOwnershipLock ? `- Motif ownership lock: ${params.visualBible.motifOwnershipLock}` : ""}
+- Style & palette: ${params.visualBible.styleLock} | ${params.visualBible.paletteLock}
+
+Evaluate WHOLE-BOOK consistency across all pages:
+1) Character continuity: does the child keep the same hair, glasses, face, age, and outfit colors across all pages?
+2) Companion & recurring object continuity: do companion species/markings and recurring vehicles/toys stay consistent?
+3) Art style & palette cohesion: does any single page jarringly clash in medium/brush/color temperature or suffer from motif bleed?
+4) Narrative progression: does each illustration match its page text without cloning/missing main subjects?
+
+Scoring:
+- "score" is 0.0 to 1.0 overall sequence quality.
+- score >= 0.78 => "isConsistent": true, "repairs": [].
+- score < 0.78 => "isConsistent": false, list at most 2 worst pages in "repairs" ordered worst-first, each with a concise, actionable English visual fix instruction.
+
+Return strict JSON ONLY:
+{ "isConsistent": true/false, "score": 0.9, "issues": ["..."], "repairs": [{ "pageNumber": 4, "fix": "..." }] }`,
+      },
+    ];
+
+    if (anchorThumb) {
+      content.push({ type: "text", text: "[CHILD CANONICAL REFERENCE]" });
+      content.push({ type: "image_url", image_url: { url: anchorThumb } });
+    }
+    if (compThumb) {
+      content.push({ type: "text", text: "[COMPANION CANONICAL REFERENCE]" });
+      content.push({ type: "image_url", image_url: { url: compThumb } });
+    }
+    if (coverThumb) {
+      content.push({ type: "text", text: "[BOOK COVER]" });
+      content.push({ type: "image_url", image_url: { url: coverThumb } });
+    }
+    for (const item of validPages) {
+      content.push({
+        type: "text",
+        text: `[PAGE ${item.page.pageNumber}: ${item.page.heading}] Text: "${item.page.text.slice(0, 800)}"`,
+      });
+      content.push({ type: "image_url", image_url: { url: item.url } });
+    }
+
+    const seqRes = await withOpenAIRetry("sequence_qa", () =>
+      directorClient.chat.completions.create({
+        ...buildChatModelParams(
+          0.1,
+          700,
+          config.storybookDirectorModel,
+          config.storybookDirectorReasoningEffort
+        ),
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are a strict children's picture-book sequence continuity director. Flag only clear cross-page continuity breaks (do not nitpick minor pose or background variations). Return strict JSON only.",
+          },
+          { role: "user", content },
+        ],
+      })
+    );
+    params.costTracker?.addChatUsage(
+      "sequence_qa",
+      config.storybookDirectorModel,
+      seqRes.usage,
+      true
+    );
+
+    const parsed = parseJsonLoose<{
+      isConsistent?: boolean;
+      score?: number;
+      issues?: string[];
+      repairs?: Array<{ pageNumber?: number; fix?: string }>;
+    }>(seqRes.choices[0]?.message?.content || "");
+
+    if (!parsed) {
+      return { pages: updatedPages };
+    }
+
+    const score =
+      typeof parsed.score === "number" && Number.isFinite(parsed.score)
+        ? parsed.score
+        : 1;
+    const issues = Array.isArray(parsed.issues)
+      ? parsed.issues.map((s) => String(s)).filter(Boolean)
+      : [];
+    const repairs = Array.isArray(parsed.repairs)
+      ? parsed.repairs
+          .map((r) => ({
+            pageNumber: Number(r?.pageNumber),
+            fix: String(r?.fix || "").trim(),
+          }))
+          .filter((r) => Number.isFinite(r.pageNumber) && r.fix.length > 0)
+      : [];
+
+    if ((parsed.isConsistent !== false && score >= 0.78) || repairs.length === 0) {
+      return {
+        pages: updatedPages,
+        sequenceScore: score,
+        sequenceIssues: issues,
+      };
+    }
+
+    // Repair at most 1 worst outlier page to protect budget & latency
+    const targetRepair = repairs[0];
+    const targetIdx = updatedPages.findIndex(
+      (p) => p.pageNumber === targetRepair.pageNumber
+    );
+    if (targetIdx === -1 || !updatedPages[targetIdx].cleanImageFile) {
+      return {
+        pages: updatedPages,
+        sequenceScore: score,
+        sequenceIssues: issues,
+      };
+    }
+
+    const targetPage = updatedPages[targetIdx];
+    const origPath = path.join(params.cleanDir, targetPage.cleanImageFile!);
+    if (!fs.existsSync(origPath)) {
+      return {
+        pages: updatedPages,
+        sequenceScore: score,
+        sequenceIssues: issues,
+      };
+    }
+
+    console.warn(
+      `[sequence-qa] score=${score.toFixed(2)}, repairing page ${targetPage.pageNumber}: ${targetRepair.fix}`
+    );
+
+    const styleConfig = resolveStorybookStyle(sbConfig, params.payload.artStyle);
+    const size: "1024x1024" | "1536x1024" =
+      params.payload.layoutMode === "panorama" ? "1536x1024" : "1024x1024";
+    const hasCompanionFile = isReadableImageFile(params.companionAnchorPath);
+    const useCompanionRef =
+      targetPage.companionPresent !== false &&
+      targetPage.companionInForeground !== false &&
+      hasCompanionFile;
+    const qaCompanionRef =
+      targetPage.companionPresent !== false && hasCompanionFile
+        ? params.companionAnchorPath
+        : null;
+    const effectiveStyleRef =
+      config.storybookStyleRefEnabled && isReadableImageFile(resolvedCoverPath)
+        ? resolvedCoverPath
+        : null;
+
+    const repairPrompt = `${buildIllustrationPrompt({
+      scenePrompt: targetPage.imagePrompt,
+      visualBible: params.visualBible,
+      styleConfig,
+      layoutMode: params.payload.layoutMode,
+      textZone: targetPage.textZone,
+      shotType: targetPage.shotType,
+      cameraAngle: targetPage.cameraAngle,
+      subjectPoseAndGaze: targetPage.subjectPoseAndGaze,
+      activeEntities: targetPage.activeEntities,
+      continuityState: targetPage.continuityState,
+      layoutTopology: targetPage.layoutTopology,
+      affectiveCue: targetPage.affectiveCue,
+      companionPresent: targetPage.companionPresent,
+      companionInForeground: targetPage.companionInForeground,
+      hasCompanionRef: useCompanionRef,
+      hasStyleRef: Boolean(effectiveStyleRef),
+    })} SEQUENCE CONTINUITY FIX: ${targetRepair.fix}`;
+
+    const candidatePath = `${origPath}.seq_candidate.png`;
+    let repairedPageNumber: number | undefined;
+    try {
+      await generateSceneWithReferences({
+        anchorPath: params.anchorPath,
+        companionAnchorPath: useCompanionRef ? params.companionAnchorPath : null,
+        styleRefPath: effectiveStyleRef,
+        prompt: repairPrompt,
+        outPath: candidatePath,
+        size,
+        costTracker: params.costTracker,
+        costStep: `page_${targetPage.pageNumber}_seq_repair`,
+        isQaRetry: true,
+      });
+
+      const winner = await selectBetterCandidateImage({
+        anchorPath: params.anchorPath,
+        companionAnchorPath: qaCompanionRef,
+        contextRefPath: isReadableImageFile(resolvedCoverPath)
+          ? resolvedCoverPath
+          : null,
+        originalPath: origPath,
+        candidatePath,
+        expectedSummary: `${targetPage.heading}: ${targetPage.text}`,
+        requestedFix: targetRepair.fix,
+        fallbackWinner: "A",
+        costTracker: params.costTracker,
+        costStep: `page_${targetPage.pageNumber}_seq_compare`,
+      });
+
+      if (winner === "B" && isReadableImageFile(candidatePath)) {
+        const nextRevision = (targetPage.imageRevision || 1) + 1;
+        const nextCleanFile = `page_${targetPage.pageNumber}_r${nextRevision}.png`;
+        const nextPreviewFile = `page_${targetPage.pageNumber}_r${nextRevision}_preview.jpg`;
+        const nextCleanPath = path.join(params.cleanDir, nextCleanFile);
+        const nextPreviewPath = path.join(params.previewDir, nextPreviewFile);
+
+        fs.renameSync(candidatePath, nextCleanPath);
+        await createWatermarkedPreviewImage(
+          nextCleanPath,
+          nextPreviewPath,
+          params.payload.lang
+        );
+
+        updatedPages[targetIdx] = {
+          ...targetPage,
+          cleanImageFile: nextCleanFile,
+          previewImageFile: nextPreviewFile,
+          imageRevision: nextRevision,
+        };
+        repairedPageNumber = targetPage.pageNumber;
+      }
+    } finally {
+      if (fs.existsSync(candidatePath)) {
+        fs.unlinkSync(candidatePath);
+      }
+    }
+
+    return {
+      pages: updatedPages,
+      sequenceScore: score,
+      sequenceIssues: issues,
+      repairedPageNumber,
+    };
+  } catch (err) {
+    console.warn("[sequence-qa] skipped due to transient error:", err);
+    return { pages: updatedPages };
+  }
+}
+
+/**
  * Regenerates a single page's illustration using the stored canonical anchor + custom prompt tweak.
  */
 export async function regenerateSinglePageIllustration(params: {
@@ -772,11 +1398,12 @@ export async function regenerateSinglePageIllustration(params: {
   instruction: string;
   anchorPath: string;
   companionAnchorPath?: string | null;
+  coverCleanPath?: string | null;
   cleanDir: string;
   previewDir: string;
   costTracker?: AiCostTracker;
 }): Promise<StoryPageItem> {
-  const [{ imageClient: client }, sbConfig] = await Promise.all([
+  const [{ imageClient: client, config }, sbConfig] = await Promise.all([
     getCmsOpenAIRuntime(),
     getStorybookRuntimeConfig(),
   ]);
@@ -800,6 +1427,22 @@ export async function regenerateSinglePageIllustration(params: {
       params.page.pageNumber + nextRevision
     );
   } else {
+    const hasCompanionFile = isReadableImageFile(params.companionAnchorPath);
+    const useCompanionRef =
+      params.page.companionPresent !== false &&
+      params.page.companionInForeground !== false &&
+      hasCompanionFile;
+    const qaCompanionRef =
+      params.page.companionPresent !== false && hasCompanionFile
+        ? params.companionAnchorPath || null
+        : null;
+    const resolvedCoverPath =
+      params.coverCleanPath ?? path.join(params.cleanDir, "cover.png");
+    const effectiveStyleRef =
+      config.storybookStyleRefEnabled && isReadableImageFile(resolvedCoverPath)
+        ? resolvedCoverPath
+        : null;
+
     const fullPrompt = buildIllustrationPrompt({
       scenePrompt: updatedPrompt,
       visualBible: params.visualBible,
@@ -809,15 +1452,21 @@ export async function regenerateSinglePageIllustration(params: {
       shotType: params.page.shotType,
       cameraAngle: params.page.cameraAngle,
       subjectPoseAndGaze: params.page.subjectPoseAndGaze,
+      activeEntities: params.page.activeEntities,
+      continuityState: params.page.continuityState,
+      layoutTopology: params.page.layoutTopology,
+      affectiveCue: params.page.affectiveCue,
       companionPresent: params.page.companionPresent,
       companionInForeground: params.page.companionInForeground,
+      hasCompanionRef: useCompanionRef,
+      hasStyleRef: Boolean(effectiveStyleRef),
     });
-    const useCompanionRef =
-      params.page.companionPresent !== false &&
-      params.page.companionInForeground !== false;
     await verifyAndRepairSceneImage({
       anchorPath: params.anchorPath,
       companionAnchorPath: useCompanionRef ? params.companionAnchorPath || null : null,
+      qaCompanionAnchorPath: qaCompanionRef,
+      styleRefPath: effectiveStyleRef,
+      visualBible: params.visualBible,
       prompt: fullPrompt,
       outPath: cleanPath,
       size,

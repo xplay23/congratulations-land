@@ -1,6 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadEnvConfig } from "@next/env";
+import nextEnv from "@next/env";
 import { buildConfig } from "payload";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
@@ -40,7 +40,11 @@ const dirname = path.dirname(filename);
 
 // Ensure .env.local is loaded when running Payload CLI (`npx payload ...`)
 if (!process.env.DATABASE_URL || !process.env.PAYLOAD_SECRET) {
-  loadEnvConfig(dirname);
+  const loadEnv =
+    nextEnv.loadEnvConfig ??
+    (nextEnv as unknown as { default?: { loadEnvConfig?: typeof nextEnv.loadEnvConfig } })
+      .default?.loadEnvConfig;
+  loadEnv?.(dirname);
 }
 
 export default buildConfig({

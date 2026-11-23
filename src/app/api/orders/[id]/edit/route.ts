@@ -101,6 +101,9 @@ export async function POST(
       const companionAnchorPath = result.companionAnchorFile
         ? path.join(clean, result.companionAnchorFile)
         : null;
+      const coverCleanPath = result.coverCleanFile
+        ? path.join(clean, result.coverCleanFile)
+        : path.join(clean, "cover.png");
       const newPage = await regenerateSinglePageIllustration({
         payload,
         visualBible: result.visualBible,
@@ -108,6 +111,7 @@ export async function POST(
         instruction,
         anchorPath,
         companionAnchorPath,
+        coverCleanPath,
         cleanDir: clean,
         previewDir: preview,
         costTracker,

@@ -42,6 +42,8 @@ export interface CmsAiRuntimeConfig {
   storybookDirectorModel: string;
   storybookDirectorReasoningEffort: ReasoningEffortLevel;
   storybookVisionQaEnabled: boolean;
+  storybookSequenceQaEnabled: boolean;
+  storybookStyleRefEnabled: boolean;
 
   storybookImageProvider: AiImageProvider;
   storybookImageApiKey: string | null;
@@ -162,6 +164,8 @@ export function getEnvAiFallback(): CmsAiRuntimeConfig {
     storybookDirectorModel: defaultDirectorModel,
     storybookDirectorReasoningEffort: "low",
     storybookVisionQaEnabled: process.env.OPENAI_VISION_QA !== "false",
+    storybookSequenceQaEnabled: process.env.OPENAI_SEQUENCE_QA !== "false",
+    storybookStyleRefEnabled: process.env.OPENAI_STYLE_REF !== "false",
 
     storybookImageProvider: "openai",
     storybookImageApiKey: openAiKey,
@@ -309,6 +313,14 @@ export async function getCmsAiConfig(): Promise<CmsAiRuntimeConfig> {
           typeof sb.visionQaEnabled === "boolean"
             ? sb.visionQaEnabled
             : fallback.storybookVisionQaEnabled,
+        storybookSequenceQaEnabled:
+          typeof sb.sequenceQaEnabled === "boolean"
+            ? sb.sequenceQaEnabled
+            : fallback.storybookSequenceQaEnabled,
+        storybookStyleRefEnabled:
+          typeof sb.styleRefEnabled === "boolean"
+            ? sb.styleRefEnabled
+            : fallback.storybookStyleRefEnabled,
 
         storybookImageProvider: sbImageProvider,
         storybookImageApiKey: sbImageApiKey,

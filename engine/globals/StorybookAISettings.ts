@@ -212,9 +212,43 @@ export const StorybookAISettings: GlobalConfig = {
       defaultValue: true,
       admin: {
         description: {
-          ru: "Автоматическая проверка готовых страниц через Vision с до 1 перегенерацией при браке.",
-          uk: "Автоматична перевірка готових сторінок через Vision із до 1 перегенерацією при браку.",
-          en: "Automatically inspect generated illustrations via Vision and retry once on defects.",
+          ru: "Автоматическая проверка готовых страниц через Vision (сравнение с якорем персонажа + защита от motif bleed) с безопасным Best-of-2 ретраем.",
+          uk: "Автоматична перевірка готових сторінок через Vision (порівняння з якорем персонажа + захист від motif bleed) із безпечним Best-of-2 ретраєм.",
+          en: "Automatically inspect generated illustrations against canonical character anchor(s) and retry once with Best-of-2 selection.",
+        },
+      },
+    },
+    {
+      name: "sequenceQaEnabled",
+      type: "checkbox",
+      label: {
+        ru: "Включить сквозную проверку всей книги (Sequence QA / TCC)",
+        uk: "Увімкнути наскрізну перевірку всієї книги (Sequence QA / TCC)",
+        en: "Whole-Book Sequence QA (TCC)",
+      },
+      defaultValue: true,
+      admin: {
+        description: {
+          ru: "После генерации всех страниц 1 мультимодальный вызов проверяет единство героя, пропсов и стиля по всей книге и точечно чинит до 1 выбивающейся страницы.",
+          uk: "Після генерації всіх сторінок 1 мультимодальний виклик перевіряє єдність героя, пропсів і стилю по всій книзі та точково виправляє до 1 проблемної сторінки.",
+          en: "Runs one whole-book multimodal consistency check after Stage 2 and repairs at most 1 outlier page.",
+        },
+      },
+    },
+    {
+      name: "styleRefEnabled",
+      type: "checkbox",
+      label: {
+        ru: "Использовать обложку как эталон стиля для страниц (Style Reference)",
+        uk: "Використовувати обкладинку як еталон стилю для сторінок (Style Reference)",
+        en: "Cover Style-Only Reference",
+      },
+      defaultValue: true,
+      admin: {
+        description: {
+          ru: "Передаёт готовую обложку как STYLE-ONLY референс (палитра/мазок/свет без копирования позы) для выравнивания стиля между страницами.",
+          uk: "Передає готову обкладинку як STYLE-ONLY референс (палітра/мазок/світло без копіювання пози) для вирівнювання стилю між сторінками.",
+          en: "Passes the generated cover as a style-only reference (palette/brush/lighting only) to keep pages cohesive.",
         },
       },
     },

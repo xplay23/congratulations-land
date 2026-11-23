@@ -54,8 +54,9 @@ export async function POST(req: NextRequest) {
     const finalPrompt = [
       `Style: ${stylePrompt}.`,
       mediumRule,
+      `Prop cleanliness (anti-motif-bleed): keep everyday props and large surfaces (sails, watering cans, mugs, robots, boats, tools) plain, solid, undecorated matte with clean simple geometry (single handle, single spout) — do not repeat clothing embroidery/motifs onto unrelated props.`,
       `Scene: ${scenePrompt}`,
-      `CRITICAL RULES: Single continuous seamless full-bleed children's book illustration only. ${antiRipple} NO book fold, NO central crease, NO split screens, NO collage panels, NO borders or frames, NO letters or text inside the image.`,
+      `CRITICAL RULES: Single continuous seamless full-bleed children's book illustration only. CHILD-SAFE ONLY. ${antiRipple} NO book fold, NO central crease, NO split screens, NO collage panels, NO borders or frames, NO letters or text inside the image.`,
     ].join(" ");
 
     const started = Date.now();

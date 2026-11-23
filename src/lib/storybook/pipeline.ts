@@ -19,6 +19,7 @@ import {
   generateCompanionAnchor,
   generatePreviewBookIllustrations,
   generateRemainingBookIllustrations,
+  runSequenceConsistencyCheckAndRepair,
 } from "./illustrator";
 import { buildStorybookPdf } from "./pdf";
 
@@ -151,22 +152,27 @@ async function runStorybookFinalizationWorker(
       ? path.join(clean, current.companionAnchorFile)
       : null;
 
+    const coverCleanPath = current.coverCleanFile
+      ? path.join(clean, current.coverCleanFile)
+      : path.join(clean, "cover.png");
+
     let workingResult: StorybookResult = {
       ...current,
       generationStage: "finalizing",
     };
 
-    const completedPages = await generateRemainingBookIllustrations({
+    const renderedPages = await generateRemainingBookIllustrations({
       payload,
       visualBible: current.visualBible,
       pages: current.pages,
       anchorPath,
       companionAnchorPath,
+      coverCleanPath,
       cleanDir: clean,
       previewDir: preview,
       costTracker,
       onPageComplete: (updatedPages, done, totalRemaining) => {
-        const pct = 55 + Math.round((done / Math.max(1, totalRemaining)) * 33);
+        const pct = 55 + Math.round((done / Math.max(1, totalRemaining)) * 31);
         workingResult = {
           ...workingResult,
           pages: updatedPages,
@@ -178,12 +184,33 @@ async function runStorybookFinalizationWorker(
       },
     });
 
+    await updateOrderProgress(order.id, "illustrations_sequence_qa", 88);
+    const seqCheck = await runSequenceConsistencyCheckAndRepair({
+      payload,
+      visualBible: current.visualBible,
+      pages: renderedPages,
+      anchorPath,
+      companionAnchorPath,
+      coverCleanPath,
+      cleanDir: clean,
+      previewDir: preview,
+      costTracker,
+    });
+    const completedPages = seqCheck.pages;
+    const extraNotes = [...(workingResult.writerNotes || [])];
+    if (seqCheck.repairedPageNumber) {
+      extraNotes.push(
+        `[sequence-qa] score=${(seqCheck.sequenceScore ?? 0).toFixed(2)}, repaired page ${seqCheck.repairedPageNumber}`
+      );
+    }
+
     await updateOrderProgress(order.id, "pdf_compile", 92);
 
     const finalResult: StorybookResult = {
       ...workingResult,
       generationStage: "complete",
       pages: completedPages,
+      writerNotes: extraNotes.length > 0 ? extraNotes : workingResult.writerNotes,
     };
 
     await buildStorybookPdf({
