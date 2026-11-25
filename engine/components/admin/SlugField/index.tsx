@@ -1,61 +1,9 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useTransition } from "react";
+import React, { useEffect, useState, useTransition } from "react";
 import { useField, useForm, useFormFields } from "@payloadcms/ui";
 
-const CYRILLIC_MAP: Record<string, string> = {
-  а: "a",
-  б: "b",
-  в: "v",
-  г: "h",
-  ґ: "g",
-  д: "d",
-  е: "e",
-  є: "ye",
-  ж: "zh",
-  з: "z",
-  и: "y",
-  і: "i",
-  ї: "yi",
-  й: "y",
-  к: "k",
-  л: "l",
-  м: "m",
-  н: "n",
-  о: "o",
-  п: "p",
-  р: "r",
-  с: "s",
-  т: "t",
-  у: "u",
-  ф: "f",
-  х: "kh",
-  ц: "ts",
-  ч: "ch",
-  ш: "sh",
-  щ: "shch",
-  ь: "",
-  ъ: "",
-  ы: "y",
-  э: "e",
-  ю: "yu",
-  я: "ya",
-  ё: "yo",
-  "'": "",
-  "’": "",
-  "`": "",
-};
-
-export function toSlug(value: string): string {
-  const lower = value.toLowerCase();
-  let transliterated = "";
-  for (const ch of lower) {
-    transliterated += ch in CYRILLIC_MAP ? CYRILLIC_MAP[ch] : ch;
-  }
-  return transliterated
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
+import { toSlug } from "engine/lib/slug";
 
 function PublicLink({
   prefix,
@@ -136,6 +84,7 @@ export function SlugField({
   publicLinkPublishedValues?: string[];
 }) {
   const { value, setValue } = useField<string>({ path });
+  const savedSlug = useFormFields(([f]) => f[path]?.initialValue);
   const source = useFormFields(([f]) => f[sourceField]?.value) as
     | string
     | undefined;
@@ -143,15 +92,12 @@ export function SlugField({
   const [, startSlugTransition] = useTransition();
 
   const [locked, setLocked] = useState(
-    () => Boolean(value) && toSlug(source ?? "") !== value
+    () => Boolean(savedSlug || (value && toSlug(source ?? "") !== value))
   );
-  const prevSourceRef = useRef<string | undefined>(source);
 
   useEffect(() => {
     if (locked) return;
     if (!source) return;
-    if (source === prevSourceRef.current) return;
-    prevSourceRef.current = source;
     const newSlug = toSlug(source);
     if (newSlug !== value) {
       startSlugTransition(() => {

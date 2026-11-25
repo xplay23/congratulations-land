@@ -1,3 +1,4 @@
+import { slugFromTitle } from "engine/lib/slug";
 import type { CollectionConfig } from "payload";
 import { invalidateCmsContentCache } from "@/lib/cms-cache";
 
@@ -55,6 +56,7 @@ export const PostCategories: CollectionConfig = {
         },
         {
           name: "slug",
+          hooks: { beforeValidate: [slugFromTitle] },
           type: "text",
           required: true,
           unique: true,

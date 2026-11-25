@@ -1,3 +1,4 @@
+import { slugFromTitle } from "engine/lib/slug";
 import type { CollectionConfig } from "payload";
 import { ValidationError } from "payload";
 import { pageBuilderBlocks } from "@engine/blocks";
@@ -89,6 +90,7 @@ export const Pages: CollectionConfig = {
           },
           hooks: {
             beforeValidate: [
+              slugFromTitle,
               ({ value }) => {
                 if (
                   typeof value === "string" &&

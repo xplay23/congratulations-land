@@ -1472,6 +1472,9 @@ export async function getCmsShowcases(
             companionLabel:
               asString(doc.companionLabel) || staticSb.companionLabel,
             coverImage: posterUrl || staticSb.coverImage,
+            firstPagePosterUrl: doc.usePdfFirstPage === true
+              ? `/api/showcases/${doc.id}/poster`
+              : undefined,
             pdfUrl: mediaUrl,
             pages: staticSb.pages,
           });

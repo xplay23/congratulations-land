@@ -39,6 +39,7 @@ import { default as default_99a035d0161c56f05a23c4aa5c8d7783 } from 'engine/comp
 import { default as default_3d80403671eec2045f0475225edcb0f9 } from 'engine/components/admin/VideoTimelineStudio'
 import { default as default_e03d933121a8f3718a647b734a067878 } from 'engine/components/admin/VideoTimelineStudio/VideoTemplateTestRender'
 import { default as default_9d7736f215e9593a9ccdab95e734b752 } from 'engine/components/admin/StorybookStyleTester'
+import { default as default_8f9cecee41c303c99519414a7dc7d2fe } from 'engine/components/admin/ShowcaseOptionField'
 import { default as default_ef6c86855fb93b444604e4a0e662004c } from 'engine/components/admin/PostAiButtons'
 import { PostSidebarStatusDivider as PostSidebarStatusDivider_b0ed66b01863cfbecfa9693eae7558a9 } from 'engine/components/admin/SectionDivider'
 import { PostSidebarCategoriesTagsDivider as PostSidebarCategoriesTagsDivider_b0ed66b01863cfbecfa9693eae7558a9 } from 'engine/components/admin/SectionDivider'
@@ -125,6 +126,7 @@ export const importMap = {
   "engine/components/admin/VideoTimelineStudio#default": default_3d80403671eec2045f0475225edcb0f9,
   "engine/components/admin/VideoTimelineStudio/VideoTemplateTestRender#default": default_e03d933121a8f3718a647b734a067878,
   "engine/components/admin/StorybookStyleTester#default": default_9d7736f215e9593a9ccdab95e734b752,
+  "engine/components/admin/ShowcaseOptionField#default": default_8f9cecee41c303c99519414a7dc7d2fe,
   "engine/components/admin/PostAiButtons#default": default_ef6c86855fb93b444604e4a0e662004c,
   "engine/components/admin/SectionDivider#PostSidebarStatusDivider": PostSidebarStatusDivider_b0ed66b01863cfbecfa9693eae7558a9,
   "engine/components/admin/SectionDivider#PostSidebarCategoriesTagsDivider": PostSidebarCategoriesTagsDivider_b0ed66b01863cfbecfa9693eae7558a9,

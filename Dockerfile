@@ -13,7 +13,7 @@ RUN npm run build
 
 FROM node:24-bookworm-slim AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg python3 python3-venv ca-certificates \
+    && apt-get install -y --no-install-recommends ffmpeg python3 python3-venv ca-certificates poppler-utils \
     && python3 -m venv /opt/video-python \
     && /opt/video-python/bin/pip install --no-cache-dir Pillow numpy \
     && rm -rf /var/lib/apt/lists/*

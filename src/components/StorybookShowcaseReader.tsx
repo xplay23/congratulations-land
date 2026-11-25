@@ -134,12 +134,7 @@ export function StorybookShowcaseReader({
           </div>
         </div>
 
-        <iframe
-          key={pdfViewerUrl}
-          src={pdfViewerUrl}
-          title={book.title}
-          className="h-[560px] w-full bg-[#1a2234] sm:h-[700px]"
-        />
+        <StorybookPreview key={book.firstPagePosterUrl ?? pdfViewerUrl} book={book} pdfViewerUrl={pdfViewerUrl} />
       </div>
 
       {/* Bottom Action Row */}
@@ -168,5 +163,49 @@ export function StorybookShowcaseReader({
         )}
       </div>
     </div>
+  );
+}
+
+
+function StorybookPreview({
+  book,
+  pdfViewerUrl,
+}: {
+  book: DemoStorybookItem;
+  pdfViewerUrl: string;
+}) {
+  const { lang } = useLanguage();
+  const [showPdf, setShowPdf] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
+
+  if (!book.firstPagePosterUrl || showPdf) {
+    return (
+      <iframe
+        src={pdfViewerUrl}
+        title={book.title}
+        className="h-[560px] w-full bg-[#1a2234] sm:h-[700px]"
+      />
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => setShowPdf(true)}
+      className="relative block w-full bg-[#1a2234]"
+    >
+      <img
+        src={posterFailed ? book.coverImage : book.firstPagePosterUrl}
+        alt={book.title}
+        className="mx-auto max-h-[700px] w-full object-contain"
+        onError={() => {
+          if (posterFailed) setShowPdf(true);
+          else setPosterFailed(true);
+        }}
+      />
+      <span className="absolute inset-x-0 bottom-0 bg-black/70 p-3 font-semibold text-white">
+        {lang === "uk" ? "PDF" : "Открыть PDF"}
+      </span>
+    </button>
   );
 }

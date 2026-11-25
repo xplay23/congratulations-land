@@ -1,3 +1,4 @@
+import { slugFromTitle } from "engine/lib/slug";
 import type { CollectionConfig } from "payload";
 import { pageBuilderBlocks } from "@engine/blocks";
 import {
@@ -63,6 +64,7 @@ export const Services: CollectionConfig = {
               fields: [
                 {
                   name: "slug",
+                  hooks: { beforeValidate: [slugFromTitle] },
                   type: "text",
                   required: true,
                   unique: true,

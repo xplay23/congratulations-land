@@ -1,3 +1,4 @@
+import { slugFromTitle } from "engine/lib/slug";
 import type { CollectionConfig } from "payload";
 import { invalidateCmsContentCache } from "@/lib/cms-cache";
 
@@ -49,12 +50,16 @@ export const Showcases: CollectionConfig = {
       fields: [
         {
           name: "slug",
+          hooks: { beforeValidate: [slugFromTitle] },
           type: "text",
           required: true,
           unique: true,
           index: true,
           label: { ru: "Код / слаг", uk: "Код / слаг", en: "Slug" },
-          admin: { width: "34%" },
+          admin: {
+            width: "34%",
+            components: { Field: "engine/components/admin/SlugField" },
+          },
         },
         {
           name: "kind",
@@ -201,14 +206,20 @@ export const Showcases: CollectionConfig = {
         {
           name: "artStyle",
           type: "text",
-          label: { ru: "Стиль сказки (ID)", uk: "Стиль казки (ID)", en: "Art Style ID" },
-          admin: { width: "50%" },
+          label: { ru: "Стиль сказки", uk: "Стиль казки", en: "Art Style" },
+          admin: {
+            width: "50%",
+            components: { Field: "engine/components/admin/ShowcaseOptionField" },
+          },
         },
         {
           name: "layoutMode",
           type: "text",
-          label: { ru: "Режим вёрстки (classic/panorama)", uk: "Режим верстки (classic/panorama)", en: "Layout Mode" },
-          admin: { width: "50%" },
+          label: { ru: "Режим вёрстки", uk: "Режим верстки", en: "Layout Mode" },
+          admin: {
+            width: "50%",
+            components: { Field: "engine/components/admin/ShowcaseOptionField" },
+          },
         },
       ],
     },
@@ -229,6 +240,16 @@ export const Showcases: CollectionConfig = {
           admin: { width: "50%", placeholder: "/samples/video-nikolai/demo_video_uk.mp4" },
         },
       ],
+    },
+    {
+      name: "usePdfFirstPage",
+      type: "checkbox",
+      defaultValue: false,
+      label: {
+        ru: "Использовать первую страницу PDF как постер",
+        en: "Use first PDF page as poster",
+      },
+      admin: { condition: (data) => data.kind === "storybook_pdf" },
     },
     {
       type: "row",

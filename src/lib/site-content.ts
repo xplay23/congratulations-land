@@ -27,6 +27,7 @@ export interface DemoStorybookItem {
   layoutLabel?: BilingualText;
   companionLabel?: string;
   coverImage: string;
+  firstPagePosterUrl?: string;
   pdfUrl: string;
   pages: DemoStoryPage[];
 }
