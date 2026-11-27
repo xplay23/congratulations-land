@@ -9,7 +9,12 @@ export interface SendMailResult {
   devFile?: string;
 }
 
-async function sendEmail(params: {
+export function hasDeliveryEmail() {
+  return Boolean(process.env.RESEND_API_KEY?.trim() ||
+    (process.env.SMTP_HOST?.trim() && process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim()));
+}
+
+export async function sendEmail(params: {
   to: string;
   subject: string;
   html: string;
@@ -21,6 +26,7 @@ async function sendEmail(params: {
   if (resendKey) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
+      signal: AbortSignal.timeout(15_000),
       headers: {
         Authorization: `Bearer ${resendKey}`,
         "Content-Type": "application/json",
@@ -50,6 +56,9 @@ async function sendEmail(params: {
       host: smtpHost,
       port,
       secure: port === 465,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
       auth: { user: smtpUser, pass: smtpPass },
     });
     await transporter.sendMail({

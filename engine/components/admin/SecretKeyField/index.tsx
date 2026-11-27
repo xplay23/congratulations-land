@@ -283,3 +283,13 @@ export function ElevenLabsApiKeyField() {
     />
   );
 }
+
+export function FalApiKeyField() {
+  return (
+    <SecretKeyField
+      path="replaceFalKey"
+      label="API-ключ fal"
+      description="Введите новый ключ и сохраните настройки. Без ключа в Payload используется FAL_KEY из окружения."
+    />
+  );
+}

@@ -122,7 +122,7 @@ export function VideoTemplateTestRender() {
                   cursor: "pointer",
                 }}
               >
-                {l === "uk" ? "🇺🇦 UA" : "🇷🇺 RU"}
+                {l === "uk" ? "UA" : "RU"}
               </button>
             ))}
           </div>

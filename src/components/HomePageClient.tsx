@@ -130,9 +130,11 @@ export function HomePageClient({
                       : `Именная сказка PDF — от ${sbBasePrice} ₴`}
                   </option>
                 )}
-                <option value="photo_animation">
-                  {isUk ? "Оживлення фото (скоро)" : "Оживление фото (скоро)"}
-                </option>
+                {pricing.services.photo_animation.enabled && (
+                  <option value="photo_animation">
+                    {pricing.services.photo_animation.title[lang]} — {pricing.services.photo_animation.basePriceUah} ₴
+                  </option>
+                )}
                 <option value="song">
                   {isUk ? "Пісня з іменем (скоро)" : "Песня с именем (скоро)"}
                 </option>

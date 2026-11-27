@@ -169,3 +169,18 @@ export function clearAdminSessionCookie(res: NextResponse): NextResponse {
   res.cookies.delete(ADMIN_COOKIE);
   return res;
 }
+
+const PHOTO_DEVICE_COOKIE = "videovitannya_photo_device";
+
+export async function getPhotoDevice() {
+  const existing = verifySignedValue((await cookies()).get(PHOTO_DEVICE_COOKIE)?.value);
+  return existing && /^[a-f0-9]{32}$/.test(existing) ? existing : null;
+}
+
+export function setPhotoDevice(res: NextResponse, device: string) {
+  res.cookies.set(PHOTO_DEVICE_COOKIE, signValue(device), {
+    httpOnly: true, secure: process.env.NODE_ENV === "production",
+    sameSite: "lax", path: "/", maxAge: 30 * 24 * 3600,
+  });
+  return res;
+}

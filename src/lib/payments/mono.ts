@@ -18,20 +18,23 @@ export async function createMonoInvoice(params: {
   lang: Lang;
   baseUrl: string;
   paymentType?: "debit" | "hold";
+  returnPath?: string;
 }): Promise<{ invoiceId: string; pageUrl: string; sandbox: boolean }> {
   const token = process.env.MONO_TOKEN?.trim();
+  const returnUrl = params.baseUrl + (params.returnPath ?? `/orders/${params.orderId}`);
 
   if (!token || process.env.MONO_SANDBOX === "true") {
     const invoiceId = `sandbox_inv_${crypto.randomBytes(8).toString("hex")}`;
     return {
       invoiceId,
-      pageUrl: `${params.baseUrl}/orders/${params.orderId}?sandboxPay=${invoiceId}`,
+      pageUrl: `${returnUrl}?sandboxPay=${invoiceId}`,
       sandbox: true,
     };
   }
 
   const res = await fetch(`${MONO_API_BASE}/invoice/create`, {
     method: "POST",
+    signal: AbortSignal.timeout(15_000),
     headers: {
       "X-Token": token,
       "Content-Type": "application/json",
@@ -43,7 +46,7 @@ export async function createMonoInvoice(params: {
         reference: params.orderId,
         destination: params.productName,
       },
-      redirectUrl: `${params.baseUrl}/orders/${params.orderId}`,
+      redirectUrl: returnUrl,
       webHookUrl: `${params.baseUrl}/api/payments/mono/webhook`,
       validity: 3600,
       paymentType: params.paymentType || "debit",
@@ -95,6 +98,7 @@ export async function verifyMonoWebhookSignature(
 export async function fetchMonoInvoiceStatus(invoiceId: string): Promise<{
   status: string;
   receiptUrl?: string;
+  errCode?: string;
 }> {
   const token = process.env.MONO_TOKEN?.trim();
   if (!token) {
@@ -103,12 +107,12 @@ export async function fetchMonoInvoiceStatus(invoiceId: string): Promise<{
 
   const res = await fetch(
     `${MONO_API_BASE}/invoice/status?invoiceId=${encodeURIComponent(invoiceId)}`,
-    { headers: { "X-Token": token } }
+    { headers: { "X-Token": token }, signal: AbortSignal.timeout(10_000) }
   );
   if (!res.ok) {
     throw new Error(`Failed checking mono invoice status: ${res.status}`);
   }
-  const data = (await res.json()) as { status: string; receiptUrl?: string };
+  const data = (await res.json()) as { status: string; receiptUrl?: string; errCode?: string };
   return data;
 }
 
@@ -124,6 +128,7 @@ export async function finalizeMonoInvoice(
 
   const res = await fetch(`${MONO_API_BASE}/invoice/finalize`, {
     method: "POST",
+    signal: AbortSignal.timeout(15_000),
     headers: {
       "X-Token": token,
       "Content-Type": "application/json",
@@ -152,6 +157,7 @@ export async function cancelMonoInvoice(
 
   const res = await fetch(`${MONO_API_BASE}/invoice/cancel`, {
     method: "POST",
+    signal: AbortSignal.timeout(15_000),
     headers: {
       "X-Token": token,
       "Content-Type": "application/json",

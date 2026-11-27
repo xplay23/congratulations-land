@@ -176,6 +176,14 @@ export async function processTelegramUpdate(
 
   const parts = text.split(/\s+/);
   const startToken = parts[1] || "";
+  if (startToken.startsWith("photo_")) {
+    const { deliverPhotoTelegram } = await import("@/lib/photo-animation/telegram");
+    const deliveredOrderId = await deliverPhotoTelegram(startToken.slice(6), chatId);
+    if (!deliveredOrderId) {
+      await sendTelegramTextMessage(chatId, "Ссылка истекла или файл недоступен. Откройте страницу заказа и запросите новую ссылку.");
+    }
+    return { handled: true, deliveredOrderId: deliveredOrderId || undefined };
+  }
   if (!startToken.startsWith("dl_")) {
     await sendTelegramTextMessage(
       chatId,

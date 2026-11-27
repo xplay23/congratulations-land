@@ -117,7 +117,7 @@ async function ensureSchema(pool: Pool): Promise<void> {
   await globalThis.__videovitannyaOpSchemaReady;
 }
 
-async function getDb(): Promise<Pool> {
+export async function getDb(): Promise<Pool> {
   const pool = getPool();
   await ensureSchema(pool);
   return pool;

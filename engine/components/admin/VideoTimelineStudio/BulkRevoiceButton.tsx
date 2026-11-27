@@ -118,7 +118,7 @@ export function BulkRevoiceButton() {
               cursor: busy ? "wait" : "pointer",
             }}
           >
-            🇺🇦 UA
+            UA
           </button>
           <button
             type="button"
@@ -135,7 +135,7 @@ export function BulkRevoiceButton() {
               cursor: busy ? "wait" : "pointer",
             }}
           >
-            🇷🇺 RU
+            RU
           </button>
           <button
             type="button"

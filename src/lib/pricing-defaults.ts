@@ -94,11 +94,11 @@ export const DEFAULT_PRICING_CONFIG: PricingConfig = {
     photo_animation: {
       id: "photo_animation",
       stage: 3,
-      enabled: false,
-      comingSoon: true,
+      enabled: true,
+      comingSoon: false,
       badgeLabel: {
-        uk: "Анімація фото • Скоро",
-        ru: "Анимация фото • Скоро",
+        uk: "Photo animation",
+        ru: "Анимация фото",
       },
       title: {
         uk: "Оживлення фото",
@@ -114,19 +114,16 @@ export const DEFAULT_PRICING_CONFIG: PricingConfig = {
       },
       features: {
         uk: [
-          "Бережна реставрація та плавна кінематографічна анімація",
+          "Photo animation with a preview",
           "Підтримка родинних портретів і архівних знімків",
         ],
         ru: [
-          "Бережная реставрация и плавная кинематографичная анимация",
+          "Анимация фото с предпросмотром",
           "Поддержка семейных портретов и архивных снимков",
         ],
       },
-      basePriceUah: 149,
-      tiers: {
-        single: 149,
-        pack_3: 349,
-      },
+      basePriceUah: 50,
+      tiers: { single: 50 },
     },
     song: {
       id: "song",

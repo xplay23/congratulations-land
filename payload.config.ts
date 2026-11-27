@@ -30,6 +30,7 @@ import { HeaderNav } from "./engine/globals/HeaderNav";
 import { FooterNav } from "./engine/globals/FooterNav";
 import { AISettings } from "./engine/globals/AISettings";
 import { StorybookAISettings } from "./engine/globals/StorybookAISettings";
+import { PhotoAnimationSettings } from "./engine/globals/PhotoAnimationSettings";
 import { ElevenLabsSettings } from "./engine/globals/ElevenLabsSettings";
 import { AIPrompts } from "./engine/globals/AIPrompts";
 import { PlatformLimits } from "./engine/globals/PlatformLimits";
@@ -112,6 +113,7 @@ export default buildConfig({
     AISettings,
     StorybookAISettings,
     ElevenLabsSettings,
+    PhotoAnimationSettings,
     AIPrompts,
     PlatformLimits,
     AiEconomics,

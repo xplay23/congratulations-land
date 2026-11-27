@@ -58,6 +58,7 @@ const SETTINGS_PATHS = [
   "/admin/globals/ai-settings",
   "/admin/globals/storybook-ai-settings",
   "/admin/globals/elevenlabs-settings",
+  "/admin/globals/photo-animation-settings",
   "/admin/globals/ai-prompts",
   "/admin/globals/platform-limits",
   "/admin/globals/ai-economics",
@@ -221,6 +222,11 @@ function getSettingsMenu(lang: AdminLang): NavItem[] {
       label: "ElevenLabs",
       href: "/admin/globals/elevenlabs-settings",
       icon: AudioLines,
+    },
+    {
+      label: tAdmin(lang, "Оживление фото", "Photo animation"),
+      href: "/admin/globals/photo-animation-settings",
+      icon: ImageIcon,
     },
     {
       label: tAdmin(lang, "Промпты", "Промпти"),

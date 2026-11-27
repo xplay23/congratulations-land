@@ -560,7 +560,7 @@ export function TranslateLocaleButton() {
           >
             {busyDir === "ru->uk"
               ? "⏳ Переводим RU → UA…"
-              : "🇷🇺 → 🇺🇦 Перевести с RU на UA"}
+              : "Перевести с RU на UA"}
           </button>
           <button
             type="button"
@@ -570,7 +570,7 @@ export function TranslateLocaleButton() {
           >
             {busyDir === "uk->ru"
               ? "⏳ Переводим UA → RU…"
-              : "🇺🇦 → 🇷🇺 Перевести с UA на RU"}
+              : "Перевести с UA на RU"}
           </button>
         </div>
       </div>

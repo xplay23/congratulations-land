@@ -22,7 +22,7 @@ import type { Lang, OrderStatus, ProductType } from "@/lib/types";
 
 interface OrderSummary {
   id: string;
-  productType: ProductType;
+  productType: ProductType | "photo_animation";
   lang: Lang;
   status: OrderStatus;
   title: string;

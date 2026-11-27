@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cleanupExpiredOrders, getOrdersByEmail } from "@/lib/db";
 import { clearVerifiedEmailCookie, getVerifiedEmailFromCookie } from "@/lib/session";
+import { listPhotoOrdersForCustomer } from "@/lib/photo-animation/orders";
 import type { StorybookResult } from "@/lib/types";
 
 export async function GET() {
@@ -44,7 +45,7 @@ export async function GET() {
   return NextResponse.json({
     authenticated: true,
     email,
-    orders,
+    orders: [...orders, ...await listPhotoOrdersForCustomer(email)].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   });
 }
 

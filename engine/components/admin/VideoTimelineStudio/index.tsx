@@ -564,14 +564,14 @@ export function VideoTimelineStudio({ path }: Props) {
               className={activeLang === "uk" ? "is-active" : ""}
               onClick={() => setActiveLang("uk")}
             >
-              🇺🇦 UA
+              UA
             </button>
             <button
               type="button"
               className={activeLang === "ru" ? "is-active" : ""}
               onClick={() => setActiveLang("ru")}
             >
-              🇷🇺 RU
+              RU
             </button>
           </div>
 

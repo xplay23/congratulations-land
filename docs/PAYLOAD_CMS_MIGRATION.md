@@ -186,4 +186,8 @@
    - Добавлен `access: { read: () => true }` в [Media.ts](file:///g:/WwW/work/gifts-project/engine/collections/Media.ts) и относительные `/media/...` URL для надёжного публичного доступа;
    - Идемпотентный сидер `npm run seed:storybook` ([scripts/seed-storybook.ts](file:///g:/WwW/work/gifts-project/scripts/seed-storybook.ts)) переносит 6 стилей, 2 вёрстки с превью в `Media`, все справочники и 5 системных промптов и очищает 11 мигрированных дублей из `ai-prompts`.
 
-**Следующий шаг:** деплой на продакшн (VPS / Docker / webhook / Email), затем `src/styles/tokens.css` (остаток Этапа В) и полная переработка визуального дизайна (`DESIGN.md`).
+## 7. Оживление фото и дальнейшая работа
+
+В dev добавлен глобал `PhotoAnimationSettings` с настройками fal, выбором модели, промптом по умолчанию, сроками и лимитами. Стартовая цена 50 грн задаётся в `Services`. Сценарий заказа, эксплуатация и миграции описаны в [PHOTO_ANIMATION.md](PHOTO_ANIMATION.md).
+
+Ближайшие направления — [юзабилити админки, контекстный ИИ-агент и редизайн фронта](README.md#три-задачи-для-следующего-чата).
