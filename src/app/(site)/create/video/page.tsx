@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   Bike,
   BookOpen,
-  Bot,
   Check,
   Gift,
   Heart,
@@ -70,7 +69,7 @@ interface VideoVariationOption {
 
 export default function CreateVideoPage() {
   const router = useRouter();
-  const { lang, setLang, l, setAssistantContext, setAssistantOpen } = useLanguage();
+  const { lang, setLang, l, setAssistantContext } = useLanguage();
   const { pricing, getVideoPrice } = usePricing();
   const isUk = lang === "uk";
   const baseVideoPrice = getVideoPrice();
@@ -82,8 +81,11 @@ export default function CreateVideoPage() {
   const [serviceBasePriceUah, setServiceBasePriceUah] = useState<number | null>(null);
 
   useEffect(() => {
-    setAssistantContext("video");
-  }, [setAssistantContext]);
+    const serviceSlug = new URLSearchParams(window.location.search).get("service") ?? "";
+    const service = /^[\w-]{1,80}$/.test(serviceSlug) ? serviceSlug : undefined;
+    setAssistantContext({ path: "/create/video", variation: selectedVariationSlug || undefined, service });
+    return () => setAssistantContext(null);
+  }, [selectedVariationSlug, setAssistantContext]);
 
   useEffect(() => {
     let active = true;
@@ -370,14 +372,6 @@ export default function CreateVideoPage() {
               (isUk ? "Персональне відеопривітання" : "Персональное видеопоздравление")}
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={() => setAssistantOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/30 bg-amber-400/10 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/20"
-        >
-          <Bot className="h-4 w-4" />
-          {isUk ? "Допомога з текстом" : "Помощь с текстом"}
-        </button>
       </div>
 
       {/* Variation Picker (shown automatically when >1 enabled variations exist in CMS) */}

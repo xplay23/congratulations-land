@@ -24,10 +24,17 @@ interface LangContextValue {
   lang: Lang;
   setLang: (lang: Lang, options?: SetLangOptions) => void;
   l: (href: string) => string;
-  assistantOpen: boolean;
-  setAssistantOpen: (open: boolean) => void;
-  assistantContext: "general" | "video" | "storybook";
-  setAssistantContext: (ctx: "general" | "video" | "storybook") => void;
+  assistantContext: AssistantContext | null;
+  setAssistantContext: (ctx: AssistantContext | null) => void;
+}
+
+interface AssistantContext {
+  path: "/create/video" | "/create/storybook" | "/create/photo-animation";
+  step?: number;
+  pages?: number;
+  variation?: string;
+  service?: string;
+  photoStage?: "email" | "code" | "photo" | "payment";
 }
 
 const LanguageContext = createContext<LangContextValue | null>(null);
@@ -42,10 +49,7 @@ export function LanguageProvider({
   const pathname = usePathname() || "/";
   const router = useRouter();
   const [lang, setLangState] = useState<Lang>(initialLang);
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const [assistantContext, setAssistantContext] = useState<
-    "general" | "video" | "storybook"
-  >("general");
+  const [assistantContext, setAssistantContext] = useState<AssistantContext | null>(null);
 
   const prevPathnameRef = useRef(pathname);
 
@@ -114,8 +118,6 @@ export function LanguageProvider({
         lang,
         setLang,
         l,
-        assistantOpen,
-        setAssistantOpen,
         assistantContext,
         setAssistantContext,
       }}

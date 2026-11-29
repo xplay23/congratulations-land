@@ -82,17 +82,13 @@ function SectionHeading({
 
 export default function CreateStorybookPage() {
   const router = useRouter();
-  const { lang, setLang, l, setAssistantContext, setAssistantOpen } = useLanguage();
+  const { lang, setLang, l, setAssistantContext } = useLanguage();
   const { pricing, getStorybookPrice } = usePricing();
   const isUk = lang === "uk";
   const sbEnabled = pricing.services.storybook?.enabled ?? true;
 
   const initialConfig = useMemo(() => buildStaticStorybookPublicConfig(), []);
   const [sbConfig, setSbConfig] = useState<StorybookPublicConfig>(initialConfig);
-
-  useEffect(() => {
-    setAssistantContext("storybook");
-  }, [setAssistantContext]);
 
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [submitting, setSubmitting] = useState(false);
@@ -155,6 +151,10 @@ export default function CreateStorybookPage() {
   );
   const [customPlot, setCustomPlot] = useState<string>("");
   const [pageCount, setPageCount] = useState<number>(initialConfig.defaultPageCount || 6);
+  useEffect(() => {
+    setAssistantContext({ path: "/create/storybook", step, pages: pageCount });
+    return () => setAssistantContext(null);
+  }, [step, pageCount, setAssistantContext]);
 
   // Step 4 (optional)
   const [companionType, setCompanionType] = useState<CompanionType>("none");
@@ -627,14 +627,6 @@ export default function CreateStorybookPage() {
             {isUk ? "Створіть персональну книгу" : "Создайте персональную книгу"}
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={() => setAssistantOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/30 bg-amber-400/10 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/20"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          {isUk ? "Ідея від ІІ-помічника" : "Идея от ИИ-помощника"}
-        </button>
       </div>
 
       {/* Visual Stepper */}

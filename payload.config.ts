@@ -33,6 +33,7 @@ import { StorybookAISettings } from "./engine/globals/StorybookAISettings";
 import { PhotoAnimationSettings } from "./engine/globals/PhotoAnimationSettings";
 import { ElevenLabsSettings } from "./engine/globals/ElevenLabsSettings";
 import { AIPrompts } from "./engine/globals/AIPrompts";
+import { AssistantSettings } from "./engine/globals/AssistantSettings";
 import { PlatformLimits } from "./engine/globals/PlatformLimits";
 import { AiEconomics } from "./engine/globals/AiEconomics";
 
@@ -115,6 +116,7 @@ export default buildConfig({
     ElevenLabsSettings,
     PhotoAnimationSettings,
     AIPrompts,
+    AssistantSettings,
     PlatformLimits,
     AiEconomics,
   ],

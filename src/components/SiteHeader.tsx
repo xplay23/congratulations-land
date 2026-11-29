@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
-  Bot,
   ChevronDown,
   FolderHeart,
   Menu,
@@ -31,7 +30,7 @@ function NavIcon({ icon }: { icon: CmsNavItem["icon"] }) {
 export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
   const pathname = usePathname() || "/";
   const cleanPath = stripLocalePrefix(pathname);
-  const { lang, setLang, l, setAssistantOpen } = useLanguage();
+  const { lang, setLang, l } = useLanguage();
   const { pricing } = usePricing();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -223,15 +222,6 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
               RU
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setAssistantOpen(true)}
-            className="icon-button flex items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/20"
-          >
-            <Bot className="h-4 w-4" />
-            <span className="hidden sm:inline">{t.assistantBtn}</span>
-          </button>
 
           <button
             type="button"

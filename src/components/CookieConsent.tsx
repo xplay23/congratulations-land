@@ -57,6 +57,7 @@ export function CookieConsent() {
 
   return (
     <aside
+      data-cookie-consent-banner
       aria-label={isUk ? "Налаштування cookies" : "Настройки cookies"}
       className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-4xl rounded-2xl border border-amber-200/30 bg-[#0e1529]/95 p-4 shadow-2xl backdrop-blur-md sm:p-5"
     >

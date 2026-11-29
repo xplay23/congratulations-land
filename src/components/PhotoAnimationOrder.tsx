@@ -49,7 +49,7 @@ function Shell({ children, step }: { children: ReactNode; step: number }) {
 }
 
 export function PhotoAnimationForm({ email, price, enabled }: { email: string | null; price: number; enabled: boolean }) {
-  const { lang, l } = useLanguage();
+  const { lang, l, setAssistantContext } = useLanguage();
   const [verifiedEmail, setVerifiedEmail] = useState(email);
   const [address, setAddress] = useState("");
   const [code, setCode] = useState("");
@@ -61,6 +61,12 @@ export function PhotoAnimationForm({ email, price, enabled }: { email: string | 
   const [image, setImage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const photoStage = verifiedEmail ? (photo ? "payment" : "photo") : (codeSent ? "code" : "email");
+
+  useEffect(() => {
+    setAssistantContext({ path: "/create/photo-animation", photoStage });
+    return () => setAssistantContext(null);
+  }, [photoStage, setAssistantContext]);
 
   useEffect(() => {
     if (!photo) return;

@@ -9,6 +9,7 @@ import { AiAssistantDrawer } from "@/components/AiAssistantDrawer";
 import { getPricingConfig } from "@/lib/settings";
 import { getServerLocale, makeHomeMetadata } from "@/lib/page-helpers";
 import { getCmsSiteShell } from "@/lib/cms-content";
+import { getAssistantSettings } from "@/lib/assistant";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +23,10 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const locale = await getServerLocale();
-  const [initialPricing, shell] = await Promise.all([
+  const [initialPricing, shell, assistantSettings] = await Promise.all([
     getPricingConfig(),
     getCmsSiteShell(locale),
+    getAssistantSettings(locale),
   ]);
 
   return (
@@ -42,7 +44,9 @@ export default async function RootLayout({
               measurementId={process.env.GOOGLE_ANALYTICS_ID}
               containerId={process.env.GOOGLE_TAG_MANAGER_ID}
             />
-            <AiAssistantDrawer />
+            {assistantSettings.enabled && (
+              <AiAssistantDrawer greeting={assistantSettings.greeting} supportUrl={assistantSettings.supportUrl} />
+            )}
           </PricingProvider>
         </LanguageProvider>
       </body>
