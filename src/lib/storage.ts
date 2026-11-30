@@ -21,10 +21,6 @@ export function assertSafeId(id: string): string {
   return id;
 }
 
-export function getOrderRetentionDays(): number {
-  return Math.max(1, Number(process.env.ORDER_RETENTION_DAYS || "30"));
-}
-
 export function getStoragePaths() {
   ensureDir(STORAGE_ROOT);
   ensureDir(UPLOADS_DIR);
@@ -118,11 +114,10 @@ export function deleteUploadFile(uploadId?: string): boolean {
 }
 
 /**
- * Safety net: deletes any leftover temporary uploaded photos older than PHOTO_TTL_HOURS.
+ * Safety net: deletes any leftover temporary uploaded photos older than the configured retention.
  */
-export function cleanupExpiredUploads(): number {
+export function cleanupExpiredUploads(ttlHours: number): number {
   getStoragePaths();
-  const ttlHours = Number(process.env.PHOTO_TTL_HOURS || "24");
   const cutoffMs = Date.now() - ttlHours * 60 * 60 * 1000;
   let removed = 0;
 

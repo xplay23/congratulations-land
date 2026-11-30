@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { Pool } from "pg";
-import { deleteOrderDirectory, getOrderRetentionDays } from "./storage";
+import { deleteOrderDirectory } from "./storage";
 import type {
   Lang,
   OrderAiCost,
@@ -163,12 +163,14 @@ function parseJsonValue<T>(val: unknown): T {
   return val as T;
 }
 
+async function resolveOrderRetentionDays(override?: number): Promise<number> {
+  if (override !== undefined) return Math.max(1, override);
+  const { getPlatformLimits } = await import("./settings");
+  return (await getPlatformLimits()).orderRetentionDays;
+}
+
 function mapRow(row: RawOrderRow): OrderRecord {
   const createdAt = toIso(row.created_at);
-  const defaultExp = new Date(
-    new Date(createdAt).getTime() + getOrderRetentionDays() * 86400_000
-  ).toISOString();
-
   return {
     id: row.id,
     sessionId: row.session_id,
@@ -197,7 +199,7 @@ function mapRow(row: RawOrderRow): OrderRecord {
     customerEmail: row.customer_email,
     accessToken: row.access_token || "",
     telegramChatId: row.telegram_chat_id,
-    expiresAt: toIso(row.expires_at, defaultExp),
+    expiresAt: toIso(row.expires_at),
     createdAt,
     updatedAt: toIso(row.updated_at, createdAt),
   };
@@ -227,7 +229,7 @@ export async function createOrder(params: {
   const id = `ord_${crypto.randomBytes(8).toString("hex")}`;
   const accessToken = crypto.randomBytes(20).toString("hex");
   const now = new Date();
-  const retentionDays = Math.max(1, params.retentionDays ?? getOrderRetentionDays());
+  const retentionDays = await resolveOrderRetentionDays(params.retentionDays);
   const expiresAt = new Date(
     now.getTime() + retentionDays * 24 * 60 * 60 * 1000
   ).toISOString();
@@ -409,7 +411,7 @@ export async function markOrderPaid(
 ): Promise<OrderRecord | null> {
   const pool = await getDb();
   const now = new Date();
-  const days = Math.max(1, retentionDays ?? getOrderRetentionDays());
+  const days = await resolveOrderRetentionDays(retentionDays);
   const expiresAt = new Date(
     now.getTime() + days * 24 * 60 * 60 * 1000
   ).toISOString();

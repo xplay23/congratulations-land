@@ -7,7 +7,8 @@ import {
   setOrderTelegramChat,
   setRuntimeState,
 } from "@/lib/db";
-import { getOrderRetentionDays, getOrderDirs } from "@/lib/storage";
+import { getOrderDirs } from "@/lib/storage";
+import { getDeliverySettings } from "@/lib/integration-settings";
 import type { OrderRecord, StorybookResult, VideoResult } from "@/lib/types";
 
 const TELEGRAM_SAFE_UPLOAD_BYTES = 48 * 1024 * 1024; // Safety margin under 50 MB Bot API limit
@@ -38,8 +39,8 @@ async function sendTelegramChatAction(
   }
 }
 
-export function getTelegramBotUsername(): string | null {
-  return process.env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, "") || null;
+export async function getTelegramBotUsername(): Promise<string | null> {
+  return (await getDeliverySettings()).botUsername;
 }
 
 export function getTelegramBotToken(): string | null {
@@ -54,6 +55,7 @@ async function tgApi(method: string, body?: BodyInit, isJson = false): Promise<u
     method: body ? "POST" : "GET",
     headers: isJson ? { "Content-Type": "application/json" } : undefined,
     body,
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (!res.ok) {
@@ -127,7 +129,7 @@ export async function deliverOrderToTelegramChat(params: {
     order.accessToken
   )}`;
   const sizeMb = (stat.size / (1024 * 1024)).toFixed(1);
-  const retentionDays = getOrderRetentionDays();
+  const retentionDays = Math.max(0, Math.ceil((Date.parse(order.expiresAt) - Date.now()) / 86_400_000));
 
   if (stat.size > TELEGRAM_SAFE_UPLOAD_BYTES) {
     const msg = isUk

@@ -10,7 +10,8 @@ import { createOpenAIClient } from "@/lib/openai-client";
 import { getCmsAiConfig } from "@/lib/cms-ai-config";
 import { sendEmail } from "@/lib/email/mailer";
 import { cancelMonoInvoice, createMonoInvoice, fetchMonoInvoiceStatus, finalizeMonoInvoice } from "@/lib/payments/mono";
-import { getOrderRetentionDays, getStoragePaths } from "@/lib/storage";
+import { getStoragePaths } from "@/lib/storage";
+import { getPlatformLimits } from "@/lib/settings";
 import type { Lang } from "@/lib/types";
 import { getFalPhotoProfile, VEO_LITE, VEO_FAST, type FalPhotoProfile } from "./fal-model";
 import { DEFAULT_PHOTO_MOTION } from "./defaults";
@@ -271,12 +272,12 @@ export async function onPhotoInvoice(invoice: string, status: string) {
     if (!order) return;
     const bank = ["reversed", "expired", "failure"].includes(status)
       ? await fetchMonoInvoiceStatus(invoice) : { status };
-    if (applyBankStatus(order, bank.status, bank.errCode)) await save(client, order);
+    if (await applyBankStatus(order, bank.status, bank.errCode)) await save(client, order);
   });
   return true;
 }
 
-function applyBankStatus(order: PhotoOrder, status: string, errCode?: string) {
+async function applyBankStatus(order: PhotoOrder, status: string, errCode?: string) {
   if (order.state === "hold" && status === "hold") {
     order.state = "queued";
     order.generationStartedAt = Date.now();
@@ -285,7 +286,7 @@ function applyBankStatus(order: PhotoOrder, status: string, errCode?: string) {
     order.reason = "technical";
   } else if (order.state === "capturing" && status === "success") {
     order.state = "paid";
-    order.retention = Date.now() + getOrderRetentionDays() * 24 * hour;
+    order.retention = Date.now() + (await getPlatformLimits()).orderRetentionDays * 24 * hour;
   } else if (active.includes(order.state) && ["reversed", "expired", "failure"].includes(status)) {
     order.state = "closed";
     order.reason ??= status === "expired" ? "payment_expired"
@@ -444,7 +445,7 @@ async function tickOne(id: string) {
     if (order.state === "hold" && order.invoice) {
       if (!order.sandbox) {
         const bank = await fetchMonoInvoiceStatus(order.invoice);
-        applyBankStatus(order, bank.status, bank.errCode);
+        await applyBankStatus(order, bank.status, bank.errCode);
       }
       if (order.state === "hold" && now > order.created + hour) {
         order.state = "cancelling"; order.reason = "payment_expired";
@@ -482,10 +483,10 @@ async function tickOne(id: string) {
       await rm(path.join(orderPath(id), "source.jpg"), {force:true});
       order.prompt = "";
       await save(client, order);
-      if (order.sandbox) applyBankStatus(order, "success");
+      if (order.sandbox) await applyBankStatus(order, "success");
       else {
         const bank = await fetchMonoInvoiceStatus(order.invoice);
-        if (!applyBankStatus(order, bank.status, bank.errCode) && bank.status === "hold" && now >= (order.bankActionAt ?? 0)) {
+        if (!(await applyBankStatus(order, bank.status, bank.errCode)) && bank.status === "hold" && now >= (order.bankActionAt ?? 0)) {
           order.bankActionAt = now + 60_000;
           await save(client, order);
           await finalizeMonoInvoice(order.invoice, order.price);
@@ -498,10 +499,10 @@ async function tickOne(id: string) {
       await save(client, order);
     }
     if (order.state === "cancelling" && order.invoice) {
-      if (order.sandbox) applyBankStatus(order, "reversed");
+      if (order.sandbox) await applyBankStatus(order, "reversed");
       else {
         const bank = await fetchMonoInvoiceStatus(order.invoice);
-        if (!applyBankStatus(order, bank.status, bank.errCode) && now >= (order.bankActionAt ?? 0)) {
+        if (!(await applyBankStatus(order, bank.status, bank.errCode)) && now >= (order.bankActionAt ?? 0)) {
           order.bankActionAt = now + 60_000;
           await save(client, order);
           await cancelMonoInvoice(order.invoice, order.id);

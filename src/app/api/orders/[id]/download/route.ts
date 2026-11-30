@@ -36,7 +36,7 @@ export async function GET(
 
     if (order.expiresAt && new Date(order.expiresAt).getTime() < Date.now()) {
       return NextResponse.json(
-        { error: "Order storage period (30 days) has expired." },
+        { error: "Order storage period has expired." },
         { status: 410 }
       );
     }

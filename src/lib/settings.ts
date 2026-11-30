@@ -167,6 +167,7 @@ export function buildBaselinePlatformLimits(): PlatformLimitsConfig {
       "ORDER_RETENTION_DAYS",
       DEFAULT_PLATFORM_LIMITS.orderRetentionDays
     ),
+    photoTtlHours: sanitizePositiveInt(process.env.PHOTO_TTL_HOURS, DEFAULT_PLATFORM_LIMITS.photoTtlHours, 1, 168),
     updatedAt: DEFAULT_PLATFORM_LIMITS.updatedAt,
   };
 }
@@ -368,6 +369,7 @@ async function loadPlatformLimitsFromPayload(): Promise<PlatformLimitsConfig> {
         1,
         365
       ),
+      photoTtlHours: sanitizePositiveInt(doc.photoTtlHours, baseline.photoTtlHours, 1, 168),
       updatedAt:
         typeof doc.updatedAt === "string" ? doc.updatedAt : baseline.updatedAt,
     };

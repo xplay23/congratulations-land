@@ -8,7 +8,7 @@ import {
   updateOrderProgress,
 } from "@/lib/db";
 import { sendPaidOrderEmail } from "@/lib/email/mailer";
-import { finalizeMonoInvoice, isMonoSandboxMode } from "@/lib/payments/mono";
+import { finalizeMonoInvoice } from "@/lib/payments/mono";
 import { deleteUploadFile, getOrderDirs } from "@/lib/storage";
 import { AiCostTracker } from "@/lib/ai-cost";
 import type { OrderRecord, StorybookOrderPayload, StorybookResult } from "@/lib/types";
@@ -237,7 +237,6 @@ async function runStorybookFinalizationWorker(
 
     // Capture the Plata by mono hold only AFTER the complete clean PDF is safely built
     if (
-      !isMonoSandboxMode() &&
       order.monoInvoiceId &&
       !order.monoInvoiceId.startsWith("sandbox_") &&
       order.monoStatus === "hold"

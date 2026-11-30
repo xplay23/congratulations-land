@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useRef, useState, useCallback, useEffect } from 'react'
-import { useField } from '@payloadcms/ui'
+import { getTranslation } from '@payloadcms/translations'
+import { useField, useTranslation } from '@payloadcms/ui'
 import type { TextFieldClientProps } from 'payload'
 
 // ── Color Presets ─────────────────────────────────────────────────────────────
@@ -96,7 +97,8 @@ export function SiteColorPickerField({ field, path }: TextFieldClientProps) {
     }
   }
 
-  const label = (field as { label?: string }).label ?? fieldPath
+  const { i18n } = useTranslation()
+  const label = getTranslation(field.label ?? fieldPath, i18n)
   // Field's own configured default — '' for fields with no defaultValue
   // (e.g. badgeColor, where empty means "fall back to the category color"),
   // a real hex for fields that always need one (buyNowColor etc). Resetting

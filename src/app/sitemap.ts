@@ -38,7 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .filter((s) => s.status !== "hidden")
       .map((item) => `/${item.slug}`),
     "/blog",
-    ...categories.map((hub) => `/blog/${hub.slug}`),
+    ...categories.filter((hub) => posts.some((post) => post.hubSlug === hub.slug)).map((hub) => `/blog/${hub.slug}`),
     ...posts.map((article) => `/blog/${article.hubSlug}/${article.slug}`),
   ]);
 

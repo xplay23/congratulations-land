@@ -14,7 +14,8 @@ export async function generateMetadata({
   params: Promise<{ hub: string }>;
 }): Promise<Metadata> {
   const { hub: hubSlug } = await params;
-  return makeBlogIndexMetadata(hubSlug);
+  const [metadata, posts] = await Promise.all([makeBlogIndexMetadata(hubSlug), getCmsPosts(await getServerLocale(), hubSlug)]);
+  return posts.length ? metadata : { ...metadata, robots: { index: false, follow: true } };
 }
 
 export default async function BlogHubPage({
@@ -24,10 +25,11 @@ export default async function BlogHubPage({
 }) {
   const { hub: hubSlug } = await params;
   const locale = await getServerLocale();
-  const [categories, posts] = await Promise.all([
+  const [categories, allPosts] = await Promise.all([
     getCmsBlogCategories(locale),
-    getCmsPosts(locale, hubSlug),
+    getCmsPosts(locale),
   ]);
+  const posts = allPosts.filter((post) => post.hubSlug === hubSlug);
   const hub = categories.find((h) => h.slug === hubSlug);
   if (!hub) notFound();
 
@@ -37,7 +39,7 @@ export default async function BlogHubPage({
 
   return (
     <BlogIndexView
-      categories={categories}
+      categories={categories.filter(({ slug }) => allPosts.some((post) => post.hubSlug === slug))}
       posts={posts}
       hub={hub}
       targetService={targetService}

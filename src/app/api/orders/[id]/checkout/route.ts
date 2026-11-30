@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOrderById, setOrderCustomerEmail, setOrderMonoInvoice } from "@/lib/db";
+import { localizeHref } from "@/lib/locale";
 import { createMonoInvoice } from "@/lib/payments/mono";
 import { getVerifiedEmailFromCookie } from "@/lib/session";
 import { assertSafeId } from "@/lib/storage";
 import { getAppBaseUrl } from "@/lib/url";
-import type { StorybookResult } from "@/lib/types";
+import type { Lang, StorybookResult } from "@/lib/types";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -20,9 +21,11 @@ export async function POST(
     }
 
     let bodyEmail = "";
+    let returnLocale: Lang = order.lang;
     try {
-      const body = (await req.json()) as { email?: string };
+      const body = (await req.json()) as { email?: string; locale?: Lang };
       bodyEmail = String(body.email || "").trim().toLowerCase();
+      if (body.locale === "ru" || body.locale === "uk") returnLocale = body.locale;
     } catch {
       // Optional JSON body
     }
@@ -80,6 +83,7 @@ export async function POST(
       lang: order.lang,
       baseUrl: origin,
       paymentType: useHold ? "hold" : "debit",
+      returnPath: localizeHref(`/orders/${order.id}`, returnLocale),
     });
 
     await setOrderMonoInvoice(order.id, invoice.invoiceId, invoice.pageUrl, "created");

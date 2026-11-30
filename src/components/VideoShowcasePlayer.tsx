@@ -84,7 +84,7 @@ export function VideoShowcasePlayer({
             <div className="flex items-center justify-between gap-2 text-xs text-amber-200">
               <span className="inline-flex items-center gap-1.5 font-semibold">
                 <Volume2 className="h-4 w-4 text-amber-300" />
-                {isUk ? "Озвучка ElevenLabs + музика" : "Озвучка ElevenLabs + музыка"}
+                {isUk ? "Іменне звернення й музика" : "Именное обращение и музыка"}
               </span>
               <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] text-slate-200">
                 {active.duration}

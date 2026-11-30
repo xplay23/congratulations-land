@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   FieldDescription,
   FieldLabel,
@@ -46,20 +46,52 @@ interface SecretKeyFieldProps {
   required?: boolean;
 }
 
-export function SecretKeyField({
+interface SecretKeyEditorProps extends SecretKeyFieldProps {
+  value?: string;
+  configured?: boolean;
+  busy?: boolean;
+  maxLength?: number;
+  applyLabel?: string;
+  onInput?: (value: string) => void;
+  onApply: (value: string) => boolean | Promise<boolean>;
+  onClear?: () => void;
+}
+
+export function SecretKeyField(props: SecretKeyFieldProps) {
+  const { value, setValue } = useField<string>({ path: props.path });
+  return (
+    <SecretKeyEditor
+      {...props}
+      value={value}
+      onInput={setValue}
+      onApply={(next) => { setValue(next); return true; }}
+      onClear={() => setValue("")}
+    />
+  );
+}
+
+export function SecretKeyEditor({
   path,
   label,
   description,
   required,
-}: SecretKeyFieldProps) {
+  value,
+  configured,
+  busy,
+  maxLength,
+  applyLabel,
+  onInput,
+  onApply,
+  onClear,
+}: SecretKeyEditorProps) {
   const lang = useAdminLang();
-  const { value, setValue } = useField<string>({ path });
+  const inputId = useId();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [hovered, setHovered] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const hasValue = Boolean(value);
+  const hasValue = configured ?? Boolean(value);
 
   function startEditing() {
     setDraft("");
@@ -72,29 +104,24 @@ export function SecretKeyField({
     setEditing(false);
   }
 
-  function commitDraft() {
-    if (draft.trim()) setValue(draft.trim());
-    setEditing(false);
-    setDraft("");
+  async function commitDraft() {
+    if (!draft.trim() || busy) return;
+    if (await onApply(draft.trim())) cancelEditing();
   }
 
-  function clearValue() {
-    setValue("");
-    setEditing(false);
-    setDraft("");
-  }
-
-  if (!editing && hasValue) {
+  if (!editing && (hasValue || !onInput)) {
     return (
       <div className="field-type text">
-        <FieldLabel label={label} path={path} required={required} />
+        <FieldLabel label={label} path={path} htmlFor={inputId} required={required} />
         <div
           style={{ display: "flex", alignItems: "center", gap: "8px" }}
           className="field-type__wrap"
         >
           <input
+            id={inputId}
             readOnly
-            value={maskKey(value)}
+            value={value ? maskKey(value) : hasValue ? "••••••••" : ""}
+            placeholder={tAdmin(lang, "Ключ не задан", "Ключ не задано")}
             style={{
               flex: 1,
               fontFamily: "monospace",
@@ -108,10 +135,11 @@ export function SecretKeyField({
             onMouseEnter={() => setHovered("change")}
             onMouseLeave={() => setHovered(null)}
             onClick={startEditing}
+            disabled={busy}
           >
-            {tAdmin(lang, "Изменить", "Змінити")}
+            {hasValue ? tAdmin(lang, "Изменить", "Змінити") : tAdmin(lang, "Задать", "Задати")}
           </button>
-          <button
+          {onClear && <button
             type="button"
             style={{
               ...btnStyle(hovered === "clear"),
@@ -119,11 +147,11 @@ export function SecretKeyField({
             }}
             onMouseEnter={() => setHovered("clear")}
             onMouseLeave={() => setHovered(null)}
-            onClick={clearValue}
+            onClick={() => { onClear(); cancelEditing(); }}
             title={tAdmin(lang, "Очистить ключ", "Очистити ключ")}
           >
             {tAdmin(lang, "Очистить", "Очистити")}
-          </button>
+          </button>}
         </div>
         {description && <FieldDescription description={description} path={path} />}
       </div>
@@ -133,23 +161,28 @@ export function SecretKeyField({
   if (editing) {
     return (
       <div className="field-type text">
-        <FieldLabel label={label} path={path} required={required} />
+        <FieldLabel label={label} path={path} htmlFor={inputId} required={required} />
         <div
           style={{ display: "flex", alignItems: "center", gap: "8px" }}
           className="field-type__wrap"
         >
           <input
+            id={inputId}
             ref={inputRef}
             autoFocus
+            type="password"
+            autoComplete="new-password"
+            maxLength={maxLength}
+            disabled={busy}
             value={draft}
             placeholder={tAdmin(lang, "Вставьте новый API-ключ…", "Вставте новий API-ключ…")}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                commitDraft();
+                void commitDraft();
               }
-              if (e.key === "Escape") cancelEditing();
+              if (e.key === "Escape" && !busy) cancelEditing();
             }}
             style={{ flex: 1, fontFamily: "monospace" }}
             className="field-type__input"
@@ -159,9 +192,10 @@ export function SecretKeyField({
             style={{ ...btnStyle(hovered === "save"), color: "var(--theme-success-500)" }}
             onMouseEnter={() => setHovered("save")}
             onMouseLeave={() => setHovered(null)}
-            onClick={commitDraft}
+            onClick={() => void commitDraft()}
+            disabled={busy || !draft.trim()}
           >
-            ✓ {tAdmin(lang, "Применить", "Застосувати")}
+            ✓ {applyLabel ?? tAdmin(lang, "Применить", "Застосувати")}
           </button>
           <button
             type="button"
@@ -169,6 +203,7 @@ export function SecretKeyField({
             onMouseEnter={() => setHovered("cancel")}
             onMouseLeave={() => setHovered(null)}
             onClick={cancelEditing}
+            disabled={busy}
           >
             {tAdmin(lang, "Отмена", "Скасувати")}
           </button>
@@ -188,7 +223,7 @@ export function SecretKeyField({
       placeholder={tAdmin(lang, "Вставьте API-ключ…", "Вставте API-ключ…")}
       onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
         setDraft(e.target.value);
-        setValue(e.target.value);
+        onInput?.(e.target.value);
       }}
     />
   );

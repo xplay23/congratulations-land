@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react'
-import { useField } from '@payloadcms/ui'
+import { getTranslation } from '@payloadcms/translations'
+import { useField, useTranslation } from '@payloadcms/ui'
 import type { TextFieldClientProps } from 'payload'
 import * as LucideIcons from 'lucide-react'
 
@@ -112,7 +113,8 @@ export function IconPickerField({ field, path }: TextFieldClientProps) {
     setValue('')
   }, [setValue])
 
-  const label = (field as { label?: string }).label ?? 'Icon'
+  const { i18n } = useTranslation()
+  const label = getTranslation(field.label ?? 'Icon', i18n)
   const hasValue = Boolean(value)
 
   return (

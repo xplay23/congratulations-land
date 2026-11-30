@@ -99,9 +99,6 @@ export function StorybookShowcaseReader({
           )}
         </div>
 
-        <span className="text-[11px] font-mono text-slate-400">
-          #{book.orderId.slice(-6)}
-        </span>
       </div>
 
       {/* Embedded Real PDF Viewer */}

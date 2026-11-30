@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOrderById, markOrderPaid, setOrderCustomerEmail } from "@/lib/db";
 import { sendPaidOrderEmail } from "@/lib/email/mailer";
-import { isMonoSandboxMode } from "@/lib/payments/mono";
 import { assertSafeId } from "@/lib/storage";
 import { triggerStorybookFinalization } from "@/lib/storybook/pipeline";
 import type { StorybookResult } from "@/lib/types";
@@ -12,17 +11,14 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    if (!isMonoSandboxMode()) {
-      return NextResponse.json(
-        { error: "Sandbox payment endpoint is disabled in live mode." },
-        { status: 403 }
-      );
-    }
-
     const { id } = await context.params;
     const order = await getOrderById(assertSafeId(id));
     if (!order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+
+    if (!order.monoInvoiceId?.startsWith("sandbox_")) {
+      return NextResponse.json({ error: "Order has no sandbox invoice" }, { status: 403 });
     }
 
     try {

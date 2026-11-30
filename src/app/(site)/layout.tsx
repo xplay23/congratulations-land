@@ -10,6 +10,7 @@ import { getPricingConfig } from "@/lib/settings";
 import { getServerLocale, makeHomeMetadata } from "@/lib/page-helpers";
 import { getCmsSiteShell } from "@/lib/cms-content";
 import { getAssistantSettings } from "@/lib/assistant";
+import { getAnalyticsSettings } from "@/lib/integration-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +24,11 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const locale = await getServerLocale();
-  const [initialPricing, shell, assistantSettings] = await Promise.all([
+  const [initialPricing, shell, assistantSettings, analytics] = await Promise.all([
     getPricingConfig(),
     getCmsSiteShell(locale),
     getAssistantSettings(locale),
+    getAnalyticsSettings(),
   ]);
 
   return (
@@ -40,10 +42,7 @@ export default async function RootLayout({
             </main>
             <SiteFooter shell={shell} />
             <CookieConsent />
-            <GoogleAnalytics
-              measurementId={process.env.GOOGLE_ANALYTICS_ID}
-              containerId={process.env.GOOGLE_TAG_MANAGER_ID}
-            />
+            <GoogleAnalytics {...analytics} />
             {assistantSettings.enabled && (
               <AiAssistantDrawer greeting={assistantSettings.greeting} supportUrl={assistantSettings.supportUrl} />
             )}

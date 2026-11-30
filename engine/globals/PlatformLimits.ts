@@ -105,5 +105,21 @@ export const PlatformLimits: GlobalConfig = {
         },
       },
     },
+    {
+      name: "photoTtlHours",
+      type: "number",
+      label: { ru: "Хранение временных фото (часы)", uk: "Зберігання тимчасових фото (години)", en: "Temporary Photo Retention (Hours)" },
+      min: 1,
+      max: 168,
+      admin: {
+        placeholder: "24",
+        step: 1,
+        description: {
+          ru: "Срок для резервной очистки временных файлов. Пустое поле использует настройку окружения или 24 часа.",
+          uk: "Термін для резервного очищення тимчасових файлів. Порожнє поле використовує налаштування середовища або 24 години.",
+          en: "Fallback cleanup for temporary files. An empty field uses the environment setting or 24 hours.",
+        },
+      },
+    },
   ],
 };

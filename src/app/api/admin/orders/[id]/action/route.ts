@@ -161,7 +161,7 @@ export async function POST(
         ok: true,
         status: updated?.status || "failed",
         monoStatus: updated?.monoStatus || "reversed",
-        message: isMonoSandboxMode()
+        message: await isMonoSandboxMode()
           ? "Sandbox payment marked as reversed."
           : "Plata by mono invoice cancelled/reversed.",
       });
@@ -174,7 +174,7 @@ export async function POST(
           { status: 400 }
         );
       }
-      if (isMonoSandboxMode() || order.monoInvoiceId.startsWith("sandbox_")) {
+      if (order.monoInvoiceId.startsWith("sandbox_")) {
         return NextResponse.json({
           ok: true,
           monoStatus: order.monoStatus,

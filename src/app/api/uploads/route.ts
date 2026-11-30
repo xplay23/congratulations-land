@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getPlatformLimits } from "@/lib/settings";
 import {
   cleanupExpiredUploads,
   deleteUploadFile,
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    cleanupExpiredUploads();
+    cleanupExpiredUploads((await getPlatformLimits()).photoTtlHours);
     const replaceUploadId = String(formData.get("replaceUploadId") || "").trim();
     if (replaceUploadId) {
       deleteUploadFile(replaceUploadId);

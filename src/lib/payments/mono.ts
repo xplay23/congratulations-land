@@ -1,14 +1,17 @@
 import crypto from "node:crypto";
 import type { Lang } from "@/lib/types";
+import { localizeHref } from "@/lib/locale";
+import { getMonoToken, MONO_API_BASE } from "./mono-credentials";
 
-const MONO_API_BASE = "https://api.monobank.ua/api/merchant";
+let cachedPublicKey: { fingerprint: string; pem: string } | undefined;
 
-let cachedPublicKeyPem: string | null = null;
+export function monoUsesSimulation(configured: boolean): boolean {
+  return process.env.MONO_SANDBOX?.trim() === "true" ||
+    (!configured && process.env.NODE_ENV !== "production");
+}
 
-export function isMonoSandboxMode(): boolean {
-  const token = process.env.MONO_TOKEN?.trim();
-  const sandboxFlag = process.env.MONO_SANDBOX?.trim();
-  return !token || sandboxFlag === "true";
+export async function isMonoSandboxMode(): Promise<boolean> {
+  return monoUsesSimulation(Boolean(await getMonoToken()));
 }
 
 export async function createMonoInvoice(params: {
@@ -20,10 +23,10 @@ export async function createMonoInvoice(params: {
   paymentType?: "debit" | "hold";
   returnPath?: string;
 }): Promise<{ invoiceId: string; pageUrl: string; sandbox: boolean }> {
-  const token = process.env.MONO_TOKEN?.trim();
-  const returnUrl = params.baseUrl + (params.returnPath ?? `/orders/${params.orderId}`);
+  const token = await getMonoToken();
+  const returnUrl = params.baseUrl + (params.returnPath ?? localizeHref(`/orders/${params.orderId}`, params.lang));
 
-  if (!token || process.env.MONO_SANDBOX === "true") {
+  if (monoUsesSimulation(Boolean(token))) {
     const invoiceId = `sandbox_inv_${crypto.randomBytes(8).toString("hex")}`;
     return {
       invoiceId,
@@ -31,6 +34,8 @@ export async function createMonoInvoice(params: {
       sandbox: true,
     };
   }
+
+  if (!token) throw new Error("Mono token is missing");
 
   const res = await fetch(`${MONO_API_BASE}/invoice/create`, {
     method: "POST",
@@ -67,19 +72,22 @@ export async function createMonoInvoice(params: {
 }
 
 async function getMonoPublicKeyPem(): Promise<string> {
-  if (cachedPublicKeyPem) return cachedPublicKeyPem;
-  const token = process.env.MONO_TOKEN?.trim();
-  if (!token) throw new Error("MONO_TOKEN is missing");
+  const token = await getMonoToken();
+  if (!token) throw new Error("Mono token is missing");
+  const fingerprint = crypto.createHash("sha256").update(token).digest("hex");
+  if (cachedPublicKey?.fingerprint === fingerprint) return cachedPublicKey.pem;
 
   const res = await fetch(`${MONO_API_BASE}/pubkey`, {
     headers: { "X-Token": token },
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
     throw new Error(`Failed to fetch mono pubkey (${res.status})`);
   }
   const data = (await res.json()) as { key: string };
-  cachedPublicKeyPem = Buffer.from(data.key, "base64").toString("utf-8");
-  return cachedPublicKeyPem;
+  const pem = Buffer.from(data.key, "base64").toString("utf-8");
+  cachedPublicKey = { fingerprint, pem };
+  return pem;
 }
 
 export async function verifyMonoWebhookSignature(
@@ -100,10 +108,8 @@ export async function fetchMonoInvoiceStatus(invoiceId: string): Promise<{
   receiptUrl?: string;
   errCode?: string;
 }> {
-  const token = process.env.MONO_TOKEN?.trim();
-  if (!token) {
-    return { status: "created" };
-  }
+  const token = await getMonoToken();
+  if (!token) throw new Error("Mono token is missing");
 
   const res = await fetch(
     `${MONO_API_BASE}/invoice/status?invoiceId=${encodeURIComponent(invoiceId)}`,
@@ -123,8 +129,9 @@ export async function finalizeMonoInvoice(
   invoiceId: string,
   amountKopiykas?: number
 ): Promise<void> {
-  const token = process.env.MONO_TOKEN?.trim();
-  if (!token || isMonoSandboxMode() || invoiceId.startsWith("sandbox_")) return;
+  if (invoiceId.startsWith("sandbox_")) return;
+  const token = await getMonoToken();
+  if (!token) throw new Error("Mono token is missing");
 
   const res = await fetch(`${MONO_API_BASE}/invoice/finalize`, {
     method: "POST",
@@ -152,8 +159,9 @@ export async function cancelMonoInvoice(
   invoiceId: string,
   extRef?: string
 ): Promise<void> {
-  const token = process.env.MONO_TOKEN?.trim();
-  if (!token || isMonoSandboxMode() || invoiceId.startsWith("sandbox_")) return;
+  if (invoiceId.startsWith("sandbox_")) return;
+  const token = await getMonoToken();
+  if (!token) throw new Error("Mono token is missing");
 
   const res = await fetch(`${MONO_API_BASE}/invoice/cancel`, {
     method: "POST",

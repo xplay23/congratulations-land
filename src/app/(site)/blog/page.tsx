@@ -12,5 +12,5 @@ export default async function BlogPage() {
     getCmsBlogCategories(locale),
     getCmsPosts(locale),
   ]);
-  return <BlogIndexView categories={categories} posts={posts} />;
+  return <BlogIndexView categories={categories.filter(({ slug }) => posts.some((post) => post.hubSlug === slug))} posts={posts} />;
 }

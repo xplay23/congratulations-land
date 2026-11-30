@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createEmailAuthChallenge } from "@/lib/db";
 import { sendAuthCodeAndMagicLinkEmail } from "@/lib/email/mailer";
+import { localizeHref } from "@/lib/locale";
 import { getAppBaseUrl } from "@/lib/url";
 import type { Lang } from "@/lib/types";
 
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
 
     const { otpCode, magicToken } = await createEmailAuthChallenge(email);
     const origin = getAppBaseUrl(req);
-    const magicLink = `${origin}/my-orders?magic=${encodeURIComponent(magicToken)}`;
+    const magicLink = origin + localizeHref(`/my-orders?magic=${encodeURIComponent(magicToken)}`, lang);
 
     const mailRes = await sendAuthCodeAndMagicLinkEmail({
       email,

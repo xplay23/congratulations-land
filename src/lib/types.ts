@@ -181,6 +181,7 @@ export interface PlatformLimitsConfig {
   maxAiEditsPerBook: number;
   maxAiEditsPerVideo: number;
   orderRetentionDays: number;
+  photoTtlHours: number;
   updatedAt: string;
 }
 

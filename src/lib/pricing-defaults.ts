@@ -188,6 +188,7 @@ export const DEFAULT_PLATFORM_LIMITS: PlatformLimitsConfig = {
   maxAiEditsPerBook: 3,
   maxAiEditsPerVideo: 1,
   orderRetentionDays: 30,
+  photoTtlHours: 24,
   updatedAt: "2026-11-20T00:00:00.000Z",
 };
 

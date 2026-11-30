@@ -10,6 +10,9 @@ import {
   ChevronRight,
   ClipboardList,
   Coins,
+  CreditCard,
+  ChartNoAxesColumn,
+  Send,
   FileCode2,
   FileText,
   Film,
@@ -50,19 +53,6 @@ interface NavGroup {
   label: string;
   items: NavItem[];
 }
-
-const SETTINGS_PATHS = [
-  "/admin/globals/site-settings",
-  "/admin/globals/header-nav",
-  "/admin/globals/footer-nav",
-  "/admin/globals/ai-settings",
-  "/admin/globals/storybook-ai-settings",
-  "/admin/globals/elevenlabs-settings",
-  "/admin/globals/photo-animation-settings",
-  "/admin/globals/ai-prompts",
-  "/admin/globals/platform-limits",
-  "/admin/globals/ai-economics",
-];
 
 const TEMPLATES_PATHS = ["/admin/globals/home-template"];
 
@@ -199,6 +189,21 @@ function getSettingsMenu(lang: AdminLang): NavItem[] {
       icon: Globe2,
     },
     {
+      label: "Оплата",
+      href: "/admin/globals/payment-settings",
+      icon: CreditCard,
+    },
+    {
+      label: tAdmin(lang, "Аналитика", "Аналітика"),
+      href: "/admin/globals/analytics-settings",
+      icon: ChartNoAxesColumn,
+    },
+    {
+      label: tAdmin(lang, "Доставка", "Доставка"),
+      href: "/admin/globals/delivery-settings",
+      icon: Send,
+    },
+    {
       label: tAdmin(lang, "Меню шапки", "Меню шапки"),
       href: "/admin/globals/header-nav",
       icon: Navigation,
@@ -245,6 +250,8 @@ function getSettingsMenu(lang: AdminLang): NavItem[] {
     },
   ];
 }
+
+const SETTINGS_PATHS = getSettingsMenu("ru").map(({ href }) => href);
 
 function getModeFromPathname(pathname: string): NavMode {
   if (SETTINGS_PATHS.some((p) => pathname.startsWith(p))) return "settings";

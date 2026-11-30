@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { ReceiptDownload } from "@/components/ReceiptDownload";
 import { useParams, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
@@ -64,6 +65,7 @@ interface OrderView {
   receiptUrl?: string | null;
   customerEmail?: string | null;
   expiresAt?: string;
+  retentionDays?: number;
   isExpired?: boolean;
   isSandboxPayment: boolean;
   telegramBotEnabled: boolean;
@@ -163,8 +165,8 @@ export default function OrderPage() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
       setActionError(
         isUk
-          ? "Введіть коректний Email перед оплатою — туди надійде посилання на 30 днів та чек."
-          : "Введите корректный Email перед оплатой — туда придёт ссылка на 30 дней и чек."
+          ? "Введіть коректну адресу електронної пошти, щоб отримати посилання на замовлення."
+          : "Введите корректный email, чтобы получить ссылку на заказ."
       );
       return;
     }
@@ -174,7 +176,7 @@ export default function OrderPage() {
       const res = await fetch(`/api/orders/${orderId}/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: trimmedEmail }),
+        body: JSON.stringify({ email: trimmedEmail, locale: lang }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Checkout error");
@@ -305,8 +307,8 @@ export default function OrderPage() {
       } else {
         setTelegramInfo(
           isUk
-            ? "Telegram-бот ще не підключений у .env.local (додайте TELEGRAM_BOT_TOKEN та TELEGRAM_BOT_USERNAME). Посилання вже згенероване, а при перевищенні 50 МБ бот автоматично надішле кнопку прямого завантаження."
-            : "Telegram-бот ещё не подключён в .env.local (добавьте TELEGRAM_BOT_TOKEN и TELEGRAM_BOT_USERNAME). При размере файла > 50 МБ бот автоматически пришлёт прямую кнопку скачивания."
+            ? "Доставка через Telegram зараз недоступна. Ви можете завантажити файл зі сторінки замовлення."
+            : "Доставка через Telegram сейчас недоступна. Вы можете скачать файл со страницы заказа."
         );
       }
     } catch (e) {
@@ -334,6 +336,7 @@ export default function OrderPage() {
   }
 
   const priceUah = Math.round(order.priceKopiykas / 100);
+  const requiresReserve = order.productType === "storybook" && order.result?.generationStage !== "complete";
   const aiEditsRemaining = Math.max(0, order.aiEditsLimit - order.aiEditsUsed);
   const expiresLabel = order.expiresAt
     ? new Date(order.expiresAt).toLocaleDateString(isUk ? "uk-UA" : "ru-RU")
@@ -422,8 +425,8 @@ export default function OrderPage() {
             <label className="flex items-center gap-1.5 text-xs font-bold text-amber-200">
               <Mail className="h-4 w-4" />
               {isUk
-                ? "Email для отримання подарунка, чеку та повернення протягом 30 днів *"
-                : "Email для получения подарка, чека и возврата в течение 30 дней *"}
+                ? "Електронна пошта для отримання посилання на замовлення *"
+                : "Email для получения ссылки на заказ *"}
             </label>
             <input
               type="email"
@@ -446,18 +449,20 @@ export default function OrderPage() {
               ) : (
                 <CreditCard className="h-4 w-4" />
               )}
-              {isUk
-                ? `Оплатити ${priceUah} ₴ (Plata by mono)`
-                : `Оплатить ${priceUah} ₴ (Plata by mono)`}
+              {requiresReserve
+                ? isUk ? `Підтвердити резерв ${priceUah} ₴` : `Подтвердить резерв ${priceUah} ₴`
+                : isUk ? `Оплатити ${priceUah} ₴` : `Оплатить ${priceUah} ₴`}
             </button>
-            {order.productType === "storybook" &&
-              order.result?.generationStage === "preview_partial" && (
+            {requiresReserve && (
                 <span className="text-[11px] text-amber-200/80">
                   {isUk
-                    ? "Холд: остаточне списання лише після готовності всіх сторінок"
-                    : "Холд: окончательное списание только после готовности всех страниц"}
+                    ? "Банк спише кошти після підготовки повного PDF"
+                    : "Банк спишет деньги после подготовки полного PDF"}
                 </span>
               )}
+            {order.retentionDays && <span className="text-[11px] text-slate-300">
+              {isUk ? `Зберігання після оплати: ${order.retentionDays} дн.` : `Хранение после оплаты: ${order.retentionDays} дн.`}
+            </span>}
           </div>
         </div>
       )}
@@ -664,20 +669,17 @@ export default function OrderPage() {
                 {isUk ? "Оплату підтверджено!" : "Оплата подтверждена!"}
               </div>
               <div className="text-xs text-slate-300">
-                {order.customerEmail
-                  ? isUk
-                    ? `Копію посилання надіслано на ${order.customerEmail}. Файл зберігається 30 днів.`
-                    : `Копия ссылки отправлена на ${order.customerEmail}. Файл хранится 30 дней.`
-                  : isUk
-                  ? "Чистий файл без водяних знаків готовий до завантаження."
-                  : "Чистый файл без водяных знаков готов к скачиванию."}
+                {expiresLabel
+                  ? isUk ? `Файл доступний до ${expiresLabel}.` : `Файл доступен до ${expiresLabel}.`
+                  : isUk ? "Файл готовий до завантаження." : "Файл готов к скачиванию."}
               </div>
             </div>
           </div>
-          {order.receiptUrl && (
-            <span className="text-xs text-emerald-300">
-              {isUk ? "Чек ПРРО:" : "Чек ПРРО:"} {order.receiptUrl}
-            </span>
+          {!order.isSandboxPayment && (
+            <ReceiptDownload
+              href={`/api/orders/${orderId}/receipt${accessToken ? `?token=${encodeURIComponent(accessToken)}` : ""}`}
+              className="site-button rounded-xl border border-white/20 px-4 py-2 text-sm text-emerald-100 disabled:opacity-50"
+            />
           )}
         </div>
       )}

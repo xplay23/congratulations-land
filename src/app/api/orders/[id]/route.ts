@@ -19,6 +19,7 @@ import { triggerStorybookFinalization } from "@/lib/storybook/pipeline";
 import { getAppBaseUrl } from "@/lib/url";
 import { getVideoTemplateBySlug } from "@/lib/video/manifest-builder";
 import type { StorybookResult, VideoOrderPayload, VideoResult } from "@/lib/types";
+import { getPlatformLimits } from "@/lib/settings";
 
 export async function GET(
   req: NextRequest,
@@ -34,7 +35,6 @@ export async function GET(
 
     // Reconcile Plata by mono status on redirect back (essential for localhost or missed webhooks)
     if (
-      !isMonoSandboxMode() &&
       order.status === "preview_ready" &&
       order.monoInvoiceId &&
       !order.monoInvoiceId.startsWith("sandbox_")
@@ -160,9 +160,12 @@ export async function GET(
       receiptUrl: order.receiptUrl,
       customerEmail: order.customerEmail || verifiedEmail || null,
       expiresAt: order.expiresAt,
+      retentionDays: order.status === "preview_ready" ? (await getPlatformLimits()).orderRetentionDays : undefined,
       isExpired: Boolean(order.expiresAt && new Date(order.expiresAt).getTime() < Date.now()),
-      isSandboxPayment: isMonoSandboxMode(),
-      telegramBotEnabled: Boolean(getTelegramBotUsername()),
+      isSandboxPayment: order.monoInvoiceId
+        ? order.monoInvoiceId.startsWith("sandbox_")
+        : await isMonoSandboxMode(),
+      telegramBotEnabled: Boolean(await getTelegramBotUsername()),
       downloadUrl: canDownload
         ? `/api/orders/${order.id}/download?token=${encodeURIComponent(order.accessToken)}`
         : null,

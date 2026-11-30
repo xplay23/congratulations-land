@@ -486,7 +486,7 @@ function PricingTableBlockView({
                 </div>
 
                 <div className="text-xl font-bold text-amber-200">
-                  {svcKey === "storybook"
+                  {!isOrderable ? null : svcKey === "storybook"
                     ? isUk
                       ? `від ${sbBasePrice} ₴`
                       : `от ${sbBasePrice} ₴`

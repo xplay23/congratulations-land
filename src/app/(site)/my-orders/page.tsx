@@ -166,7 +166,7 @@ function MyOrdersInner() {
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-300">
             <FolderHeart className="h-3.5 w-3.5" />
-            {isUk ? "Зберігання файлів — 30 днів" : "Хранение файлов — 30 дней"}
+            {isUk ? "Дата доступності файлу в замовленні" : "Дата доступности файла в заказе"}
           </span>
           <h1 className="font-serif-book text-2xl font-bold text-white sm:text-3xl">
             {isUk ? "Мої замовлення" : "Мои заказы"}
@@ -300,8 +300,8 @@ function MyOrdersInner() {
           <Sparkles className="mx-auto h-8 w-8 text-amber-300" />
           <p className="text-sm text-slate-300">
             {isUk
-              ? "Для цього Email поки немає активних замовлень за останні 30 днів."
-              : "Для этого Email пока нет активных заказов за последние 30 дней."}
+              ? "Для цієї адреси поки немає доступних замовлень."
+              : "Для этого email пока нет доступных заказов."}
           </p>
           <div className="flex justify-center gap-3">
             <Link

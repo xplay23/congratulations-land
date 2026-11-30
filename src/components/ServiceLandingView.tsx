@@ -77,7 +77,7 @@ export function ServiceLandingView({
                     {item.badge}
                   </span>
                 )}
-                {priceUah !== null && priceUah > 0 && (
+                {isLiveOrderable && priceUah !== null && priceUah > 0 && (
                   <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-200">
                     {svcKey === "storybook"
                       ? isUk
@@ -218,7 +218,7 @@ export function ServiceLandingView({
                         {v.shortBadge}
                       </span>
                     )}
-                    {vPrice !== null && vPrice > 0 && (
+                    {isLiveOrderable && vPrice !== null && vPrice > 0 && (
                       <span className="absolute bottom-2.5 right-3 rounded-lg bg-[#0b1020]/85 px-2.5 py-1 text-xs font-bold text-amber-200">
                         {vPrice} ₴
                       </span>
@@ -303,7 +303,7 @@ export function ServiceLandingView({
                 {section.title}
               </h2>
               <p className="text-sm leading-relaxed text-slate-300 sm:text-base">
-                {section.includePriceNote && priceUah !== null && priceUah > 0 && (
+                {isLiveOrderable && section.includePriceNote && priceUah !== null && priceUah > 0 && (
                   <strong className="mr-1.5 text-amber-200">
                     {isUk ? `Від ${priceUah} грн.` : `От ${priceUah} грн.`}
                   </strong>
@@ -380,7 +380,7 @@ export function ServiceLandingView({
                       className="h-full w-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#121a30] via-transparent to-transparent" />
-                    {relPrice !== null && relPrice > 0 && (
+                    {rel.status === "active" && relPrice !== null && relPrice > 0 && (
                       <span className="absolute bottom-2.5 right-3 rounded-lg bg-[#0b1020]/85 px-2.5 py-1 text-xs font-bold text-amber-200">
                         {isUk ? `від ${relPrice} ₴` : `от ${relPrice} ₴`}
                       </span>

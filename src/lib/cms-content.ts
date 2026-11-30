@@ -525,13 +525,9 @@ function mapRawBlocks(
         let resolvedReviews: CmsReviewItem[] = [];
         if (mode === "selected" && Array.isArray(raw.selectedReviews)) {
           for (const entry of raw.selectedReviews) {
-            if (entry && typeof entry === "object") {
-              const mapped = mapReviewDoc(entry as Record<string, unknown>);
-              if (mapped.authorName || mapped.instagramUrl) {
-                resolvedReviews.push(mapped);
-              }
-            } else if (entry !== null && entry !== undefined) {
-              const found = allReviews.find((r) => r.id === String(entry));
+            if (entry !== null && entry !== undefined) {
+              const reviewId = typeof entry === "object" ? (entry as Record<string, unknown>).id : entry;
+              const found = allReviews.find((r) => r.id === String(reviewId));
               if (found) resolvedReviews.push(found);
             }
           }
@@ -1024,6 +1020,7 @@ export async function getCmsReviews(): Promise<CmsReviewItem[]> {
       const payload = await getPayload();
       const res = await payload.find({
         collection: "reviews",
+        where: { published: { equals: true } },
         sort: "sortOrder",
         limit: 50,
         depth: 1,

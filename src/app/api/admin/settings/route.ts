@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAdminAuthCapabilities, requireAdminApi } from "@/lib/admin-auth";
 import { getCmsAiConfig } from "@/lib/cms-ai-config";
 import { isMonoSandboxMode } from "@/lib/payments/mono";
+import { getMonoToken } from "@/lib/payments/mono-credentials";
 import {
   getAiRatesConfig,
   getPlatformLimits,
@@ -30,10 +31,10 @@ async function getSystemHealth() {
     visionQaEnabled: aiCfg.storybookVisionQaEnabled,
     hasElevenLabs: Boolean(aiCfg.elevenLabsApiKey),
     elevenLabsVoiceId: aiCfg.elevenLabsVoiceId,
-    monoSandbox: isMonoSandboxMode(),
-    monoTokenConfigured: Boolean(process.env.MONO_TOKEN?.trim()),
+    monoSandbox: await isMonoSandboxMode(),
+    monoTokenConfigured: Boolean(await getMonoToken()),
     emailTransport: hasResend ? "resend" : hasSmtp ? "smtp" : "dev_outbox",
-    telegramBotUsername: getTelegramBotUsername(),
+    telegramBotUsername: await getTelegramBotUsername(),
     adminAuthMethods: {
       password: caps.passwordEnabled,
       email: caps.emailEnabled,

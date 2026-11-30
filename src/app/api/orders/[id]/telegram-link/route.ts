@@ -32,13 +32,13 @@ export async function POST(
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
 
-    const botUsername = getTelegramBotUsername();
+    const botUsername = await getTelegramBotUsername();
     const token = await createTelegramDeliveryToken(order.id);
     if (!botUsername) {
       return NextResponse.json({
         configured: false,
         token,
-        message: "TELEGRAM_BOT_USERNAME is not configured in .env.local",
+        message: "Telegram bot username is not configured",
       });
     }
 

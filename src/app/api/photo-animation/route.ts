@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getPhotoDevice, getVerifiedEmailFromCookie, setPhotoDevice } from "@/lib/session";
 import { getPricingConfig } from "@/lib/settings";
-import { isMonoSandboxMode } from "@/lib/payments/mono";
+import { monoUsesSimulation } from "@/lib/payments/mono";
+import { getMonoToken } from "@/lib/payments/mono-credentials";
 import { hasDeliveryEmail } from "@/lib/email/mailer";
 import { getAppBaseUrl } from "@/lib/url";
 import { PhotoError, returnPath, startPhotoOrder, prepareMotion } from "@/lib/photo-animation/orders";
@@ -13,8 +14,11 @@ export async function POST(req: NextRequest) {
   try {
     const email = await getVerifiedEmailFromCookie();
     if (!email) throw new PhotoError("verify_email", 401);
-    if (process.env.NODE_ENV === "production" && (isMonoSandboxMode() || !hasDeliveryEmail() || !process.env.APP_BASE_URL?.trim())) {
-      throw new PhotoError("provider_unavailable", 503);
+    if (process.env.NODE_ENV === "production") {
+      const configured = Boolean(await getMonoToken());
+      if (!configured || monoUsesSimulation(configured) || !hasDeliveryEmail() || !process.env.APP_BASE_URL?.trim()) {
+        throw new PhotoError("provider_unavailable", 503);
+      }
     }
     const contentLength = Number(req.headers.get("content-length"));
     if (contentLength > 11 * 1024 * 1024) throw new PhotoError("invalid_photo", 413);

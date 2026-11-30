@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import nodemailer from "nodemailer";
-import { getOrderRetentionDays, getStoragePaths } from "@/lib/storage";
+import { getStoragePaths } from "@/lib/storage";
+import { getDeliverySettings } from "@/lib/integration-settings";
+import { localizeHref } from "@/lib/locale";
 import type { Lang, OrderRecord } from "@/lib/types";
 
 export interface SendMailResult {
@@ -20,7 +22,7 @@ export async function sendEmail(params: {
   html: string;
   text: string;
 }): Promise<SendMailResult> {
-  const from = process.env.EMAIL_FROM?.trim() || "VideoVitannya <noreply@videovitannya.com.ua>";
+  const { from } = await getDeliverySettings();
   const resendKey = process.env.RESEND_API_KEY?.trim();
 
   if (resendKey) {
@@ -131,10 +133,10 @@ export async function sendPaidOrderEmail(params: {
   if (!email) return null;
 
   const isUk = params.order.lang === "uk";
-  const retentionDays = getOrderRetentionDays();
-  const orderLink = `${params.baseUrl}/orders/${params.order.id}?token=${encodeURIComponent(
+  const retentionDays = Math.max(0, Math.ceil((Date.parse(params.order.expiresAt) - Date.now()) / 86_400_000));
+  const orderLink = params.baseUrl + localizeHref(`/orders/${params.order.id}?token=${encodeURIComponent(
     params.order.accessToken
-  )}`;
+  )}`, params.order.lang);
   const downloadLink = `${params.baseUrl}/api/orders/${params.order.id}/download?token=${encodeURIComponent(
     params.order.accessToken
   )}`;

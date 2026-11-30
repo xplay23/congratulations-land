@@ -32,6 +32,9 @@ import { AISettings } from "./engine/globals/AISettings";
 import { StorybookAISettings } from "./engine/globals/StorybookAISettings";
 import { PhotoAnimationSettings } from "./engine/globals/PhotoAnimationSettings";
 import { ElevenLabsSettings } from "./engine/globals/ElevenLabsSettings";
+import { PaymentSettings } from "./engine/globals/PaymentSettings";
+import { AnalyticsSettings } from "./engine/globals/AnalyticsSettings";
+import { DeliverySettings } from "./engine/globals/DeliverySettings";
 import { AIPrompts } from "./engine/globals/AIPrompts";
 import { AssistantSettings } from "./engine/globals/AssistantSettings";
 import { PlatformLimits } from "./engine/globals/PlatformLimits";
@@ -114,6 +117,9 @@ export default buildConfig({
     AISettings,
     StorybookAISettings,
     ElevenLabsSettings,
+    PaymentSettings,
+    AnalyticsSettings,
+    DeliverySettings,
     PhotoAnimationSettings,
     AIPrompts,
     AssistantSettings,

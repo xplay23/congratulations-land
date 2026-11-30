@@ -128,3 +128,37 @@ tr[class*=" row-"]:hover td {
   display: flex;
   align-items: center;
 }
+
+.document-fields:has(.service-editor-sidebar) .field-label > .localized {
+  display: none;
+}
+
+.service-editor-section + .service-editor-section {
+  border-top: 0;
+}
+
+.service-editor-section > .group-field__wrap > .group-field__header,
+.service-editor-sidebar > .group-field__wrap > .group-field__header {
+  margin-bottom: var(--base);
+}
+
+.service-editor-sidebar.group-field {
+  margin-block: 0;
+  margin-inline: 0;
+  padding-inline: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.service-editor-sidebar.group-field + .service-editor-sidebar.group-field {
+  margin-left: calc(-1 * var(--sidebar-gutter-h-left));
+  margin-right: calc(-1 * var(--sidebar-gutter-h-right));
+  padding-left: var(--sidebar-gutter-h-left);
+  padding-right: var(--sidebar-gutter-h-right);
+  padding-top: calc(var(--base) * 2);
+  border-top: 1px solid var(--theme-elevation-100);
+}
+
+.service-editor-sidebar.group-field:has(+ .service-editor-sidebar.group-field) {
+  padding-bottom: calc(var(--base) * 2);
+}
