@@ -85,7 +85,7 @@
 2. **`ServiceVariations` (`slug: "service-variations"`):**
    - Вариации сюжета/локации с наследованием цены родительской `Services` (и опциональным `priceOverrideUah`), `pipelineTemplateId`, `elevenLabsVoiceIdOverride` и кастомными репликами; интегрированы в `/create/video`, `/api/config/video-variations`, `/api/orders/video` и [src/lib/video/pipeline.ts](file:///g:/WwW/work/gifts-project/src/lib/video/pipeline.ts).
 3. **`Showcases` (`slug: "showcases"`):**
-   - Живые демонстрации видео (`MP4`) и сказок (`PDF`) для `#live-demos` и страниц услуг.
+   - Живые демонстрации видео (`MP4`), сказок (`PDF`) и оживления фото (`photo_animation`) для `#live-demos` и страниц услуг. Переключатель сказок показывает названия книг и использует ID записей Payload для выбора. Для оживления фото поддерживаются ссылка на оригинал, локализованное примечание, порядок и флажок показа на главной. [Миграция и заполнение примеров](PHOTO_ANIMATION.md#примеры-оживления-фото).
 4. **`Reviews` (`slug: "reviews"` — нелокализуемая коллекция):**
    - Отзывы хранятся на оригинальном языке автора (UA или RU) без перевода; поддерживаются два типа (`reviewType`): **текстовый отзыв** (с опциональным фото `photo`) и **отзыв из Instagram** (`instagramUrl` с авто-встраиванием `<iframe>`, опциональный `instagramEmbedHtml` и резервный скриншот). Выводятся на страницах через блок конструктора `ReviewsBlock` (режим «Все отзывы» с лимитом или «Выбрать конкретные»).
 5. **`Pages` (`slug: "pages"` — произвольные и сервисные страницы на конструкторе):**

@@ -1,6 +1,12 @@
+import { parsePhotoSourceUrl } from "@/lib/photo-source";
 import { slugFromTitle } from "engine/lib/slug";
 import type { CollectionConfig } from "payload";
 import { invalidateCmsContentCache } from "@/lib/cms-cache";
+
+const showcasePaths = [
+  "/", "/ru", "/svyatyj-mykolaj", "/ru/svyatyj-mykolaj",
+  "/kazka", "/ru/kazka", "/ozhyvyty-foto", "/ru/ozhyvyty-foto",
+];
 
 export const Showcases: CollectionConfig = {
   slug: "showcases",
@@ -19,19 +25,12 @@ export const Showcases: CollectionConfig = {
   hooks: {
     afterChange: [
       () => {
-        invalidateCmsContentCache([
-          "/",
-          "/ru",
-          "/svyatyj-mykolaj",
-          "/ru/svyatyj-mykolaj",
-          "/kazka",
-          "/ru/kazka",
-        ]);
+        invalidateCmsContentCache(showcasePaths);
       },
     ],
     afterDelete: [
       () => {
-        invalidateCmsContentCache(["/", "/ru"]);
+        invalidateCmsContentCache(showcasePaths);
       },
     ],
   },
@@ -93,7 +92,7 @@ export const Showcases: CollectionConfig = {
           name: "audienceNote",
           type: "textarea",
           localized: true,
-          label: { ru: "Комментарий / описание", uk: "Коментар / опис", en: "Note" },
+          label: { ru: "Примечание к примеру", uk: "Примітка до прикладу", en: "Showcase note" },
         },
         {
           name: "slug",
@@ -151,6 +150,20 @@ export const Showcases: CollectionConfig = {
           ],
         },
         {
+          name: "originalPhotoUrl",
+          type: "text",
+          label: { ru: "Ссылка на оригинал фото", en: "Original photo URL" },
+          admin: {
+            condition: (data) => data.kind === "photo_animation",
+            placeholder: "https://example.com/photo/123456/",
+          },
+          validate: (value: unknown, { data }: { data?: { kind?: string } }) => {
+            if (data?.kind !== "photo_animation") return true;
+            return (typeof value === "string" && parsePhotoSourceUrl(value) !== null) ||
+              "Укажите полную HTTP- или HTTPS-ссылку на оригинал фото.";
+          },
+        },
+        {
           name: "usePdfFirstPage",
           type: "checkbox",
           defaultValue: false,
@@ -165,7 +178,10 @@ export const Showcases: CollectionConfig = {
     {
       type: "group",
       label: { ru: "Детали примера", uk: "Деталі прикладу", en: "Sample Details" },
-      admin: { className: "service-editor-section" },
+      admin: {
+        className: "service-editor-section",
+        condition: (data) => data.kind !== "photo_animation",
+      },
       fields: [
         {
           name: "recipientName",
@@ -209,6 +225,7 @@ export const Showcases: CollectionConfig = {
             { label: { ru: "Видео (MP4)", uk: "Відео (MP4)", en: "Video (MP4)" }, value: "video" },
             { label: { ru: "Сказка (PDF)", uk: "Казка (PDF)", en: "Storybook (PDF)" }, value: "storybook_pdf" },
             { label: { ru: "До / После", uk: "До / Після", en: "Before / After" }, value: "before_after" },
+            { label: { ru: "Оживление фото", en: "Photo animation" }, value: "photo_animation" },
           ],
         },
         {
@@ -216,6 +233,7 @@ export const Showcases: CollectionConfig = {
           type: "select",
           required: true,
           defaultValue: "uk",
+          admin: { condition: (data) => data.kind !== "photo_animation" },
           label: { ru: "Язык самого образца", uk: "Мова самого зразка", en: "Sample Language" },
           options: [
             { label: "Українська (UA)", value: "uk" },

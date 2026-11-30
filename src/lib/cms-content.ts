@@ -1,3 +1,4 @@
+import { getPhotoSourceName, parsePhotoSourceUrl } from "@/lib/photo-source";
 import { getPayload } from "@engine/lib/payload";
 import { getCmsContentCacheVersion } from "@/lib/cms-cache";
 import { lexicalToHtmlString } from "@/lib/lexical-render";
@@ -1377,7 +1378,19 @@ export async function getCmsVariationBySlug(
   return all.find((v) => v.variationSlug === variationSlug.trim());
 }
 
+export interface PhotoAnimationDemo {
+  id: string;
+  title: string;
+  note: string;
+  videoUrl: string;
+  posterUrl: string;
+  originalPhotoUrl: string;
+  sourceName: string;
+  featuredOnHome: boolean;
+}
+
 export interface CmsShowcasesBundle {
+  photoAnimations: PhotoAnimationDemo[];
   videos: DemoVideoItem[];
   storybooks: DemoStorybookItem[];
 }
@@ -1398,11 +1411,12 @@ export async function getCmsShowcases(
       });
 
       if (!res.docs.length) {
-        return { videos: DEMO_VIDEOS, storybooks: DEMO_STORYBOOKS };
+        return { videos: DEMO_VIDEOS, storybooks: DEMO_STORYBOOKS, photoAnimations: [] };
       }
 
       const videos: DemoVideoItem[] = [];
       const storybooks: DemoStorybookItem[] = [];
+      const photoAnimations: PhotoAnimationDemo[] = [];
 
       const pickBi = (val: unknown, fallbackUk = "", fallbackRu = "") => {
         if (typeof val === "string") return { uk: val, ru: val };
@@ -1424,7 +1438,20 @@ export async function getCmsShowcases(
           asString(doc.posterUrl)
         );
 
-        if (kind === "video" && mediaUrl) {
+        if (kind === "photo_animation" && mediaUrl) {
+          const source = parsePhotoSourceUrl(asString(doc.originalPhotoUrl));
+          if (!source) continue;
+          photoAnimations.push({
+            id: String(doc.id),
+            title: pickBi(doc.title)[locale],
+            note: pickBi(doc.audienceNote)[locale].trim(),
+            videoUrl: mediaUrl,
+            posterUrl,
+            originalPhotoUrl: source.href,
+            sourceName: getPhotoSourceName(source),
+            featuredOnHome: doc.featuredOnHome !== false,
+          });
+        } else if (kind === "video" && mediaUrl) {
           videos.push({
             id: demoLang,
             lang: demoLang,
@@ -1439,7 +1466,7 @@ export async function getCmsShowcases(
           });
         } else if (kind === "storybook_pdf" && mediaUrl) {
           const staticSb =
-            DEMO_STORYBOOKS.find((s) => s.id === demoLang) ??
+            DEMO_STORYBOOKS.find((s) => s.lang === demoLang) ??
             DEMO_STORYBOOKS[0];
           const titleBi = pickBi(doc.title, staticSb.title, staticSb.title);
           const subtitleBi = pickBi(
@@ -1454,12 +1481,12 @@ export async function getCmsShowcases(
           const layoutMatch = sbConfig?.layouts.find((l) => l.code === layoutModeVal);
 
           storybooks.push({
-            id: demoLang,
+            id: String(doc.id),
             orderId: staticSb.orderId,
             lang: demoLang,
             badge: pickBi(doc.badge, staticSb.badge.uk, staticSb.badge.ru),
-            title: titleBi[demoLang] || titleBi[locale],
-            subtitle: subtitleBi[demoLang] || subtitleBi[locale],
+            title: titleBi[locale] || titleBi[demoLang],
+            subtitle: subtitleBi[locale] || subtitleBi[demoLang],
             childName: asString(doc.recipientName, staticSb.childName),
             ageGroup: asString(doc.age, staticSb.ageGroup),
             artStyle: artStyleSlug,
@@ -1481,9 +1508,10 @@ export async function getCmsShowcases(
       return {
         videos: videos.length > 0 ? videos : DEMO_VIDEOS,
         storybooks: storybooks.length > 0 ? storybooks : DEMO_STORYBOOKS,
+        photoAnimations,
       };
     } catch {
-      return { videos: DEMO_VIDEOS, storybooks: DEMO_STORYBOOKS };
+      return { videos: DEMO_VIDEOS, storybooks: DEMO_STORYBOOKS, photoAnimations: [] };
     }
   });
 }

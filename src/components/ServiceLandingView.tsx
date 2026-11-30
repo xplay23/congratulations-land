@@ -15,6 +15,7 @@ import { usePricing } from "@/components/PricingContext";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { ArticleCards } from "@/components/ArticleCards";
 import { RenderBlocks } from "@/components/RenderBlocks";
+import { PhotoAnimationShowcase } from "@/components/PhotoAnimationShowcase";
 import { StorybookShowcaseReader } from "@/components/StorybookShowcaseReader";
 import { VideoShowcasePlayer } from "@/components/VideoShowcasePlayer";
 import type {
@@ -44,6 +45,8 @@ export function ServiceLandingView({
   const isUk = lang === "uk";
 
   const svcKey = item.serviceKey !== "custom" ? item.serviceKey : undefined;
+  const photoAnimations = svcKey === "photo_animation" ? showcases?.photoAnimations : undefined;
+  const hasPhotoDemos = Boolean(photoAnimations?.length);
   const svcConfig = svcKey ? pricing.services[svcKey] : undefined;
   const isLiveOrderable = Boolean(
     item.ctaOrderUrl &&
@@ -111,7 +114,7 @@ export function ServiceLandingView({
                       {isUk ? "Замовити зараз" : "Заказать сейчас"}
                       <ArrowRight className="h-4 w-4" />
                     </Link>
-                    {item.showcaseKind !== "none" && (
+                    {(item.showcaseKind !== "none" || hasPhotoDemos) && (
                       <a
                         href="#demo"
                         className="site-button inline-flex items-center gap-2 rounded-xl border border-amber-200/30 bg-white/5 px-5 py-3.5 text-sm font-semibold text-amber-100 transition hover:bg-white/10"
@@ -255,14 +258,23 @@ export function ServiceLandingView({
       )}
 
       {/* Live Demo Showcase */}
-      {item.showcaseKind === "storybook" && (
+      {!hasPhotoDemos && item.showcaseKind === "storybook" && (
         <section id="demo" className="scroll-mt-24">
           <StorybookShowcaseReader storybooks={showcases?.storybooks} />
         </section>
       )}
-      {item.showcaseKind === "video" && (
+      {!hasPhotoDemos && item.showcaseKind === "video" && (
         <section id="demo" className="scroll-mt-24">
           <VideoShowcasePlayer videos={showcases?.videos} />
+        </section>
+      )}
+
+      {photoAnimations && photoAnimations.length > 0 && (
+        <section id="demo" className="space-y-5 scroll-mt-24">
+          <h2 className="font-serif-book text-2xl font-bold text-amber-50 sm:text-3xl">
+            {isUk ? "Приклади оживлення фото" : "Примеры оживления фото"}
+          </h2>
+          <PhotoAnimationShowcase items={photoAnimations} />
         </section>
       )}
 

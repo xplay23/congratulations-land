@@ -12,7 +12,6 @@ import {
 import { useLanguage } from "@/components/LanguageContext";
 import { ART_STYLE_META, LAYOUT_META } from "@/lib/i18n";
 import { DEMO_STORYBOOKS, type DemoStorybookItem } from "@/lib/site-content";
-import type { Lang } from "@/lib/types";
 
 export function StorybookShowcaseReader({
   showOrderCta = true,
@@ -24,14 +23,16 @@ export function StorybookShowcaseReader({
   const { lang, l } = useLanguage();
   const isUk = lang === "uk";
   const items = storybooks && storybooks.length > 0 ? storybooks : DEMO_STORYBOOKS;
-  const [selectedBookId, setSelectedBookId] = useState<Lang>(lang);
+  const [selectedBookId, setSelectedBookId] = useState<string>();
 
   useEffect(() => {
-    setSelectedBookId(lang);
+    setSelectedBookId(undefined);
   }, [lang]);
 
   const book =
-    items.find((b) => b.id === selectedBookId) ?? items[0];
+    items.find((b) => b.id === selectedBookId) ??
+    items.find((b) => b.lang === lang) ??
+    items[0];
 
   const styleLabel =
     book.artStyleLabel?.[lang] || ART_STYLE_META[book.artStyle]?.label[lang] || book.artStyle;
@@ -62,6 +63,7 @@ export function StorybookShowcaseReader({
               <button
                 key={item.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSelectedBookId(item.id)}
                 className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
                   active
@@ -69,7 +71,7 @@ export function StorybookShowcaseReader({
                     : "border-white/15 bg-white/5 text-slate-200 hover:border-amber-300/40 hover:bg-white/10"
                 }`}
               >
-                {item.badge[lang]}
+                {item.title}
               </button>
             );
           })}
@@ -131,7 +133,7 @@ export function StorybookShowcaseReader({
           </div>
         </div>
 
-        <StorybookPreview key={book.firstPagePosterUrl ?? pdfViewerUrl} book={book} pdfViewerUrl={pdfViewerUrl} />
+        <StorybookPreview key={book.id} book={book} pdfViewerUrl={pdfViewerUrl} />
       </div>
 
       {/* Bottom Action Row */}

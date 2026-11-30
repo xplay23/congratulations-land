@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
 import { usePricing } from "@/components/PricingContext";
+import { PhotoAnimationShowcase } from "@/components/PhotoAnimationShowcase";
 import { StorybookShowcaseReader } from "@/components/StorybookShowcaseReader";
 import { VideoShowcasePlayer } from "@/components/VideoShowcasePlayer";
 import { FaqSection } from "@/components/FaqSection";
@@ -76,7 +77,8 @@ export function HomePageClient({
   const [quickService, setQuickService] = useState<string>(
     vidEnabled ? "video" : "storybook"
   );
-  const [demoTab, setDemoTab] = useState<"video" | "storybook">("video");
+  const [demoTab, setDemoTab] = useState<"video" | "storybook" | "photo_animation">("video");
+  const photoAnimations = showcases?.photoAnimations.filter((item) => item.featuredOnHome) ?? [];
 
   const quickLanding = SERVICE_CATALOG.find(
     (s) => (s.serviceId || s.slug) === quickService
@@ -207,9 +209,10 @@ export function HomePageClient({
             </h2>
           </div>
 
-          <div className="inline-flex rounded-xl border border-white/15 bg-[#121a30] p-1">
+          <div className="inline-flex flex-wrap rounded-xl border border-white/15 bg-[#121a30] p-1">
             <button
               type="button"
+              aria-pressed={demoTab === "video"}
               onClick={() => setDemoTab("video")}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
                 demoTab === "video"
@@ -222,6 +225,7 @@ export function HomePageClient({
             </button>
             <button
               type="button"
+              aria-pressed={demoTab === "storybook"}
               onClick={() => setDemoTab("storybook")}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
                 demoTab === "storybook"
@@ -232,10 +236,22 @@ export function HomePageClient({
               <BookOpen className="h-4 w-4" />
               {isUk ? "Готова казка PDF" : "Готовая сказка PDF"}
             </button>
+            {photoAnimations.length > 0 && (
+              <button
+                type="button"
+                aria-pressed={demoTab === "photo_animation"}
+                onClick={() => setDemoTab("photo_animation")}
+                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-slate-300 transition hover:text-white aria-pressed:bg-amber-400 aria-pressed:text-[#0b1020]"
+              >
+                {isUk ? "Оживлення фото" : "Оживление фото"}
+              </button>
+            )}
           </div>
         </div>
 
-        {demoTab === "video" ? (
+        {demoTab === "photo_animation" && photoAnimations.length > 0 ? (
+          <PhotoAnimationShowcase items={photoAnimations} />
+        ) : demoTab === "video" ? (
           <VideoShowcasePlayer videos={showcases?.videos} />
         ) : (
           <StorybookShowcaseReader storybooks={showcases?.storybooks} />

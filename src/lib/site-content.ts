@@ -13,7 +13,7 @@ export interface DemoStoryPage {
 }
 
 export interface DemoStorybookItem {
-  id: "uk" | "ru";
+  id: string;
   orderId: string;
   lang: Lang;
   badge: BilingualText;
