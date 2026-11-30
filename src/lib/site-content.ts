@@ -456,7 +456,7 @@ export const SERVICE_CATALOG: ServiceLandingItem[] = [
     constructorHref: "/create/photo-animation",
     previewImage: "/samples/concept_photo.webp",
     previewIsConcept: true,
-    tag: { uk: "Photo animation", ru: "Оживление фото" },
+    tag: { uk: "Оживлення фото", ru: "Оживление фото" },
     label: { uk: "Оживити фото", ru: "Оживить фото" },
     short: {
       uk: "Оживіть сімейне чи архівне фото онлайн: людина на знімку усміхнеться й поворухнеться.",
@@ -476,7 +476,7 @@ export const SERVICE_CATALOG: ServiceLandingItem[] = [
       ru: "Загрузите семейный снимок или архивный портрет — человек на фотографии мягко улыбнётся, моргнёт и оживёт в короткой трогательной видеосцене.",
     },
     heroFootnote: {
-      uk: "Review the video before paying.",
+      uk: "Перегляньте ролик перед списанням коштів.",
       ru: "Посмотрите ролик перед оплатой.",
     },
     sections: [
@@ -488,12 +488,12 @@ export const SERVICE_CATALOG: ServiceLandingItem[] = [
         },
       },
       {
-        title: { uk: "How it works", ru: "Как оформить заказ" },
+        title: { uk: "Як оформити замовлення", ru: "Как оформить заказ" },
         steps: {
           uk: [
-            "Upload a photo and authorize the card hold.",
-            "Review the video and retry if needed.",
-            "Choose a video to pay and download it, or cancel to release the hold.",
+            "Завантажте фото й підтвердьте резервування суми на картці.",
+            "Перегляньте ролик і за потреби повторіть створення.",
+            "Виберіть ролик і підтвердьте списання або скасуйте замовлення, щоб зняти резерв.",
           ],
           ru: [
             "Загрузите фото и подтвердите блокировку суммы на карте.",
@@ -510,11 +510,11 @@ export const SERVICE_CATALOG: ServiceLandingItem[] = [
         },
       },
       {
-        title: { uk: "Price and delivery", ru: "Стоимость и получение" },
+        title: { uk: "Вартість та отримання", ru: "Стоимость и получение" },
         includePriceNote: true,
         priceLink: true,
         text: {
-          uk: "Download the final video or send it to Telegram.",
+          uk: "Готовий ролик можна завантажити або надіслати собі в Telegram.",
           ru: "Готовый ролик можно скачать или отправить себе в Telegram.",
         },
       },
@@ -528,9 +528,9 @@ export const SERVICE_CATALOG: ServiceLandingItem[] = [
         },
       },
       {
-        q: { uk: "When is my photo deleted?", ru: "Когда удаляется исходное фото?" },
+        q: { uk: "Коли видаляється вихідне фото?", ru: "Когда удаляется исходное фото?" },
         a: {
-          uk: "The original is deleted when you decide, when the final generation finishes, or when the order expires.",
+          uk: "Вихідний знімок видаляється після вибору ролика, відмови, останньої спроби або спливу строку замовлення.",
           ru: "Исходник удаляется после вашего решения, завершения последней попытки или истечения срока заказа.",
         },
       },

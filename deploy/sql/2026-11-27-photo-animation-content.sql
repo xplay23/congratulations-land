@@ -8,7 +8,7 @@ UPDATE public.services_locales AS locale
 SET badge = regexp_replace(locale.badge, ' • (Скоро|Coming soon)$', '', 'i'),
     hero_footnote = CASE locale._locale::text
       WHEN 'ru' THEN 'Посмотрите ролик перед оплатой.'
-      ELSE 'Review the video before paying.'
+      ELSE 'Перегляньте ролик перед списанням коштів.'
     END
 FROM public.services AS service
 WHERE locale._parent_id = service.id AND service.service_key = 'photo_animation'
@@ -16,12 +16,12 @@ WHERE locale._parent_id = service.id AND service.service_key = 'photo_animation'
 
 UPDATE public.services_sections AS section
 SET title = CASE WHEN section._order = 2
-      THEN CASE section._locale::text WHEN 'ru' THEN 'Как оформить заказ' ELSE 'How it works' END
-      ELSE CASE section._locale::text WHEN 'ru' THEN 'Стоимость и получение' ELSE 'Price and delivery' END END,
+      THEN CASE section._locale::text WHEN 'ru' THEN 'Как оформить заказ' ELSE 'Як оформити замовлення' END
+      ELSE CASE section._locale::text WHEN 'ru' THEN 'Стоимость и получение' ELSE 'Вартість та отримання' END END,
     text = CASE WHEN section._order = 4
       THEN CASE section._locale::text
         WHEN 'ru' THEN 'Готовый ролик можно скачать или отправить себе в Telegram.'
-        ELSE 'Download the final video or send it to Telegram.' END
+        ELSE 'Готовий ролик можна завантажити або надіслати собі в Telegram.' END
       ELSE section.text END
 FROM public.services AS service
 WHERE section._parent_id = service.id AND service.service_key = 'photo_animation'
@@ -35,9 +35,9 @@ SET step = CASE step._locale::text
       WHEN 3 THEN 'Выберите ролик и оплатите его или отмените заказ, чтобы снять блокировку.'
     END
     ELSE CASE step._order
-      WHEN 1 THEN 'Upload a photo and authorize the card hold.'
-      WHEN 2 THEN 'Review the video and retry if needed.'
-      WHEN 3 THEN 'Choose a video to pay and download it, or cancel to release the hold.'
+      WHEN 1 THEN 'Завантажте фото й підтвердьте резервування суми на картці.'
+      WHEN 2 THEN 'Перегляньте ролик і за потреби повторіть створення.'
+      WHEN 3 THEN 'Виберіть ролик і підтвердьте списання або скасуйте замовлення, щоб зняти резерв.'
     END END
 FROM public.services_sections AS section
 JOIN public.services AS service ON service.id = section._parent_id
@@ -45,10 +45,10 @@ WHERE step._parent_id = section.id AND service.service_key = 'photo_animation'
   AND section._order = 2 AND step._order BETWEEN 1 AND 3;
 
 UPDATE public.services_blocks_faq_items AS item
-SET question = CASE item._locale::text WHEN 'ru' THEN 'Когда удаляется исходное фото?' ELSE 'When is my photo deleted?' END,
+SET question = CASE item._locale::text WHEN 'ru' THEN 'Когда удаляется исходное фото?' ELSE 'Коли видаляється вихідне фото?' END,
     answer = CASE item._locale::text
       WHEN 'ru' THEN 'Исходник удаляется после вашего решения, завершения последней попытки или истечения срока заказа.'
-      ELSE 'The original is deleted when you decide, when the final generation finishes, or when the order expires.' END
+      ELSE 'Вихідний знімок видаляється після вибору ролика, відмови, останньої спроби або спливу строку замовлення.' END
 FROM public.services_blocks_faq AS faq
 JOIN public.services AS service ON service.id = faq._parent_id
 WHERE item._parent_id = faq.id AND service.service_key = 'photo_animation'

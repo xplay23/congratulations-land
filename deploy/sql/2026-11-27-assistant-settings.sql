@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS public.assistant_settings (
 CREATE TABLE IF NOT EXISTS public.assistant_settings_locales (
   id serial PRIMARY KEY,
   greeting varchar,
-  _locale public.enum__locales NOT NULL,
+  _locale public._locales NOT NULL,
   _parent_id integer NOT NULL,
   CONSTRAINT assistant_settings_locales_parent_id_fk
     FOREIGN KEY (_parent_id) REFERENCES public.assistant_settings (id) ON DELETE CASCADE
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS public.assistant_settings_faq_locales (
   id serial PRIMARY KEY,
   question varchar NOT NULL,
   answer varchar NOT NULL,
-  _locale public.enum__locales NOT NULL,
+  _locale public._locales NOT NULL,
   _parent_id varchar NOT NULL,
   CONSTRAINT assistant_settings_faq_locales_parent_id_fk
     FOREIGN KEY (_parent_id) REFERENCES public.assistant_settings_faq (id) ON DELETE CASCADE
