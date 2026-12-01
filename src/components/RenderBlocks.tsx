@@ -45,11 +45,68 @@ function toInstagramEmbedUrl(rawUrl?: string): string | null {
   return `https://www.instagram.com/${m[1].toLowerCase()}/${m[2]}/embed/captioned/`;
 }
 
+type DemoTab = "video" | "storybook" | "photo_animation";
+
+function HomeHeroExamples({
+  showcases,
+  onSelect,
+}: {
+  showcases?: CmsShowcasesBundle;
+  onSelect: (tab: DemoTab) => void;
+}) {
+  const video = showcases?.videos.find((item) => item.lang === "ru");
+  const book = showcases?.storybooks.find((item) => item.lang === "ru");
+  const photo = showcases?.photoAnimations.find((item) => item.featuredOnHome && item.posterUrl);
+  const photoAfter = photo?.videoUrl === "/samples/photo-animation/8317785.mp4"
+    ? "/samples/photo-animation/8317785-after.webp"
+    : undefined;
+  const examples = [
+    { tab: "video", title: "Видео от Николая", image: video?.posterUrl, icon: PlayCircle },
+    {
+      tab: "storybook", title: "Именная сказка", image: book?.coverImage,
+      detail: book?.firstPagePosterUrl || book?.pages[0]?.image, icon: BookOpen,
+    },
+    {
+      tab: "photo_animation", title: "Оживление фото", image: photo?.posterUrl,
+      detail: photoAfter, icon: PlayCircle,
+    },
+  ] as const;
+
+  return (
+    <ul aria-label="Примеры подарков" className="mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:grid sm:grid-cols-[1.15fr_1fr_1fr] sm:gap-4">
+      {examples.map(({ tab, title, image, icon: Icon, ...example }) => image && (
+        <li key={tab} className="w-[78%] shrink-0 snap-start sm:w-auto">
+          <a
+            href="#live-demos"
+            onClick={() => onSelect(tab)}
+            className="group block overflow-hidden rounded-2xl border border-white/15 bg-[#0b1020] transition hover:border-amber-300/65"
+          >
+            <div className="relative flex aspect-[16/10] overflow-hidden bg-[#151f38]">
+              <img src={image} alt="" className="min-w-0 flex-1 object-cover" />
+              {"detail" in example && example.detail && (
+                <img src={example.detail} alt="" className="min-w-0 flex-1 border-l border-white/20 object-cover" />
+              )}
+              <Icon aria-hidden="true" className="absolute bottom-3 right-3 h-9 w-9 rounded-full bg-[#0b1020]/85 p-2 text-white transition group-hover:text-amber-300" />
+            </div>
+            <span className="block px-3 py-3 text-sm font-semibold text-amber-50">{title}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function HeroBlockView({
   block,
   services,
+  compactHome,
+  showcases,
+  onSelectDemo,
 }: {
   block: Extract<CmsBlock, { blockType: "hero" }>;
+  compactHome: boolean;
+  showcases?: CmsShowcasesBundle;
+  onSelectDemo: (tab: DemoTab) => void;
   services: CmsServiceItem[];
 }) {
   const router = useRouter();
@@ -74,7 +131,7 @@ function HeroBlockView({
 
   return (
     <section className="relative overflow-hidden rounded-3xl border border-amber-200/20 bg-gradient-to-br from-[#141f3f] via-[#101831] to-[#0b1020] p-7 shadow-2xl sm:p-12">
-      <div className="max-w-3xl space-y-5">
+      <div className={compactHome ? "mx-auto max-w-3xl space-y-5 text-center" : "max-w-3xl space-y-5"}>
         {block.badge && (
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-400/10 px-3.5 py-1 text-xs font-semibold text-amber-200">
             <Sparkles className="h-3.5 w-3.5" />
@@ -89,6 +146,23 @@ function HeroBlockView({
             {block.subtitle}
           </p>
         )}
+
+        {compactHome && (
+          <div className="flex flex-wrap justify-center gap-3">
+            <a
+              href="#gifts"
+              className="site-button inline-flex items-center gap-2 rounded-xl bg-amber-300 px-6 py-3 text-sm font-bold text-[#0b1020] transition hover:bg-amber-200"
+            >
+              Выбрать подарок
+              <ArrowRight className="h-4 w-4" />
+            </a>
+            <a href="#live-demos" className="site-button inline-flex items-center gap-2 rounded-xl border border-white/20 px-6 py-3 text-sm font-semibold text-amber-50 transition hover:border-amber-300/65">
+              Смотреть примеры
+              <PlayCircle aria-hidden="true" className="h-4 w-4" />
+            </a>
+          </div>
+        )}
+        {compactHome && <p className="text-sm text-slate-300">Посмотрите результат до оплаты</p>}
 
         {block.showQuickPicker && (
           <div className="space-y-3 pt-1">
@@ -170,6 +244,7 @@ function HeroBlockView({
           </div>
         )}
       </div>
+      {compactHome && <HomeHeroExamples showcases={showcases} onSelect={onSelectDemo} />}
     </section>
   );
 }
@@ -177,15 +252,19 @@ function HeroBlockView({
 function LiveDemosBlockView({
   block,
   showcases,
+  selectedTab,
+  onSelect,
 }: {
   block: Extract<CmsBlock, { blockType: "live-demos" }>;
   showcases?: CmsShowcasesBundle;
+  selectedTab?: DemoTab;
+  onSelect: (tab: DemoTab) => void;
 }) {
   const { lang } = useLanguage();
   const isUk = lang === "uk";
-  const [demoTab, setDemoTab] = useState<"video" | "storybook" | "photo_animation">(
-    block.defaultTab
-  );
+  const [localTab, setLocalTab] = useState<DemoTab>(block.defaultTab);
+  const demoTab = selectedTab ?? localTab;
+  const setDemoTab = selectedTab === undefined ? setLocalTab : onSelect;
   const photoAnimations = showcases?.photoAnimations.filter((item) => item.featuredOnHome) ?? [];
 
   return (
@@ -259,8 +338,10 @@ function LiveDemosBlockView({
 function ServicesCatalogBlockView({
   block,
   services,
+  compactHome,
 }: {
   block: Extract<CmsBlock, { blockType: "services-catalog" }>;
+  compactHome: boolean;
   services: CmsServiceItem[];
 }) {
   const { lang, l } = useLanguage();
@@ -326,7 +407,7 @@ function ServicesCatalogBlockView({
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#121a30] via-transparent to-transparent" />
-                  {svc.badge && (
+                  {!compactHome && svc.badge && (
                     <span className="absolute left-4 top-4 rounded-full border border-amber-300/35 bg-[#0b1020]/85 px-3 py-1 text-xs font-semibold text-amber-200 backdrop-blur-xs">
                       {svc.badge}
                     </span>
@@ -353,14 +434,14 @@ function ServicesCatalogBlockView({
                     <p className="text-sm leading-relaxed text-slate-300">
                       {svc.shortDescription}
                     </p>
-                    {isSb && sbLong && (
+                    {!compactHome && isSb && sbLong && (
                       <div className="text-xs font-medium text-emerald-300">
                         {isUk
                           ? `4–6 стор. — ${price} ₴ · 8 стор. — ${sbLong} ₴`
                           : `4–6 стр. — ${price} ₴ · 8 стр. — ${sbLong} ₴`}
                       </div>
                     )}
-                    {svc.features.length > 0 && (
+                    {!compactHome && svc.features.length > 0 && (
                       <ul className="space-y-1.5 pt-1 text-xs text-slate-300">
                         {svc.features.slice(0, 3).map((feat) => (
                           <li key={feat} className="flex items-start gap-2">
@@ -372,14 +453,14 @@ function ServicesCatalogBlockView({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 pt-1">
+                  <div className={compactHome ? "pt-1" : "grid grid-cols-2 gap-3 pt-1"}>
                     <Link
                       href={l(`/${svc.slug}`)}
                       className="site-button inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-xs font-semibold text-slate-100 transition hover:bg-white/10"
                     >
                       {isUk ? "Детальніше" : "Подробнее"}
                     </Link>
-                    {svc.ctaOrderUrl && (
+                    {!compactHome && svc.ctaOrderUrl && (
                       <Link
                         href={l(svc.ctaOrderUrl)}
                         className="site-button inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-300 to-amber-500 px-4 py-3 text-xs font-bold text-[#0b1020] shadow-md shadow-amber-500/20 transition hover:brightness-105"
@@ -825,15 +906,18 @@ export function RenderBlocks({
   services = [],
   showcases,
   articles = [],
+  compactHome = false,
 }: {
   blocks: CmsBlock[];
   services?: CmsServiceItem[];
   showcases?: CmsShowcasesBundle;
   articles?: CmsBlogPostItem[];
+  compactHome?: boolean;
 }) {
   const { lang, l } = useLanguage();
   const isUk = lang === "uk";
   const t = UI_TEXT[lang];
+  const [homeDemoTab, setHomeDemoTab] = useState<DemoTab>("video");
 
   if (!blocks.length) return null;
 
@@ -843,7 +927,14 @@ export function RenderBlocks({
         switch (block.blockType) {
           case "hero":
             return (
-              <HeroBlockView key={block.id} block={block} services={services} />
+              <HeroBlockView
+                key={block.id}
+                block={block}
+                services={services}
+                compactHome={compactHome}
+                showcases={showcases}
+                onSelectDemo={setHomeDemoTab}
+              />
             );
 
           case "live-demos":
@@ -852,6 +943,8 @@ export function RenderBlocks({
                 key={block.id}
                 block={block}
                 showcases={showcases}
+                selectedTab={compactHome ? homeDemoTab : undefined}
+                onSelect={setHomeDemoTab}
               />
             );
 
@@ -861,6 +954,7 @@ export function RenderBlocks({
                 key={block.id}
                 block={block}
                 services={services}
+                compactHome={compactHome}
               />
             );
 
@@ -943,7 +1037,7 @@ export function RenderBlocks({
                         : "Отзывы о VideoVitannya")}
                   </h2>
                 </div>
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className={compactHome ? "grid gap-4 md:grid-cols-2 lg:grid-cols-3" : "grid gap-4 md:grid-cols-2 lg:grid-cols-4"}>
                   {block.reviews.map((rev) => (
                     <ReviewCard key={rev.id} rev={rev} />
                   ))}

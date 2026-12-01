@@ -81,7 +81,13 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
     return pricing.services[item.serviceKey]?.enabled ?? true;
   };
 
-  const navItems = rawItems
+  const russianHomeItems: CmsNavItem[] = [
+    { label: "Подарки", href: "/#gifts", icon: "none" },
+    { label: "Примеры", href: "/#live-demos", icon: "none" },
+    { label: "Мои заказы", href: "/my-orders", icon: "orders" },
+  ];
+
+  const navItems = (lang === "ru" && cleanPath === "/" ? russianHomeItems : rawItems)
     .filter(isEnabledItem)
     .map((item) => ({
       ...item,
@@ -257,6 +263,7 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
                 <div key={`m-${item.href}-${item.label}`}>
                   <Link
                     href={targetHref}
+                    onClick={() => setMenuOpen(false)}
                     target={item.openInNewTab ? "_blank" : undefined}
                     rel={item.openInNewTab ? "noopener noreferrer" : undefined}
                     className="flex items-center gap-2 rounded-xl px-3 py-2 text-slate-200 hover:bg-white/5"
