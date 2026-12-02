@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -29,6 +29,7 @@ import { usePricing } from "@/components/PricingContext";
 import { PhotoAnimationShowcase } from "@/components/PhotoAnimationShowcase";
 import { FaqSection } from "@/components/FaqSection";
 import { ArticleCards } from "@/components/ArticleCards";
+import { RenderBlocks } from "@/components/RenderBlocks";
 import { WaveBand } from "@/components/WaveBand";
 import { PriceTicket } from "@/components/PriceTicket";
 import { SectionIndexEyebrow } from "@/components/SectionIndexEyebrow";
@@ -53,11 +54,15 @@ import {
 } from "@/components/TactileIcons";
 import { DEMO_STORYBOOKS, DEMO_VIDEOS, type BilingualText } from "@/lib/site-content";
 import type {
+  CmsBlock,
   CmsBlogPostItem,
+  CmsHomeTemplateData,
   CmsReviewItem,
+  CmsServiceItem,
   CmsShowcasesBundle,
   PhotoAnimationDemo,
 } from "@/lib/cms-content";
+import type { StorybookPublicStyle } from "@/lib/storybook/config-shared";
 import type { Lang } from "@/lib/types";
 
 const FALLBACK_PHOTO_ANIMATIONS: PhotoAnimationDemo[] = [
@@ -182,18 +187,143 @@ function toInstagramEmbedUrl(rawUrl?: string): string | null {
   return `https://www.instagram.com/${m[1].toLowerCase()}/${m[2]}/embed/captioned/`;
 }
 
+function renderHeroHeading(heading: string): ReactNode {
+  const accentPhrase = heading.match(/(загоряються\s+очі|загораются\s+глаза|ваша\s+дитина|ваш\s+реб[ёе]нок)/i);
+  if (accentPhrase && accentPhrase.index !== undefined) {
+    const before = heading.slice(0, accentPhrase.index);
+    const phrase = accentPhrase[0];
+    const after = heading.slice(accentPhrase.index + phrase.length);
+    return (
+      <>
+        {before}
+        <span className="relative inline-block">
+          <span>{phrase}</span>
+          <HandUnderline className="pointer-events-none absolute -bottom-2 left-0 h-3 w-full" />
+        </span>
+        {after}
+      </>
+    );
+  }
+  const words = heading.trim().split(/\s+/);
+  if (words.length >= 4) {
+    const before = `${words.slice(0, -2).join(" ")} `;
+    const tail = words.slice(-2).join(" ");
+    return (
+      <>
+        {before}
+        <span className="relative inline-block">
+          <span>{tail}</span>
+          <HandUnderline className="pointer-events-none absolute -bottom-2 left-0 h-3 w-full" />
+        </span>
+      </>
+    );
+  }
+  return heading;
+}
+
+const BUILTIN_HOME_BLOCK_TYPES = new Set<CmsBlock["blockType"]>([
+  "hero",
+  "live-demos",
+  "services-catalog",
+  "steps",
+  "privacy-trust",
+  "reviews",
+  "faq",
+  "blog-grid",
+  "cta",
+  "banner",
+]);
+
 export function HomeRedesign({
+  homeTemplate,
   showcases,
   reviews,
   articles,
+  services = [],
+  storybookStyles = [],
 }: {
+  homeTemplate?: CmsHomeTemplateData;
   showcases: CmsShowcasesBundle;
   reviews: CmsReviewItem[];
   articles: CmsBlogPostItem[];
+  services?: CmsServiceItem[];
+  storybookStyles?: StorybookPublicStyle[];
 }) {
   const { lang, l } = useLanguage();
   const { pricing, getVideoPrice, getStorybookPrice } = usePricing();
   const isUk = lang === "uk";
+
+  // Extract editable sections from Payload HomeTemplate (Variant A hybrid — zero DB migrations)
+  const tplSections = homeTemplate?.sections ?? [];
+  const heroBlock = tplSections.find(
+    (b): b is Extract<CmsBlock, { blockType: "hero" }> => b.blockType === "hero"
+  );
+  const bannerBlocks = tplSections.filter(
+    (b): b is Extract<CmsBlock, { blockType: "banner" }> => b.blockType === "banner"
+  );
+  const trustFeaturesBlock = tplSections.find(
+    (b): b is Extract<CmsBlock, { blockType: "features" }> =>
+      b.blockType === "features" && b.items.length > 0
+  );
+  const stepsBlock = tplSections.find(
+    (b): b is Extract<CmsBlock, { blockType: "steps" }> => b.blockType === "steps"
+  );
+  const privacyBlock = tplSections.find(
+    (b): b is Extract<CmsBlock, { blockType: "privacy-trust" }> =>
+      b.blockType === "privacy-trust"
+  );
+  const reviewsBlock = tplSections.find(
+    (b): b is Extract<CmsBlock, { blockType: "reviews" }> => b.blockType === "reviews"
+  );
+  const faqBlock = tplSections.find(
+    (b): b is Extract<CmsBlock, { blockType: "faq" }> => b.blockType === "faq"
+  );
+  const blogBlock = tplSections.find(
+    (b): b is Extract<CmsBlock, { blockType: "blog-grid" }> => b.blockType === "blog-grid"
+  );
+  const ctaBlock = tplSections.find(
+    (b): b is Extract<CmsBlock, { blockType: "cta" }> => b.blockType === "cta"
+  );
+  const extraCustomBlocks = tplSections.filter(
+    (b) =>
+      !BUILTIN_HOME_BLOCK_TYPES.has(b.blockType) &&
+      (!trustFeaturesBlock || b.id !== trustFeaturesBlock.id)
+  );
+
+  const heroHeadingText =
+    heroBlock?.heading?.trim() ||
+    (isUk
+      ? "Подарунки, від яких у близьких загоряються очі"
+      : "Подарки, от которых у близких загораются глаза");
+  const heroSubtitleText =
+    heroBlock?.subtitle?.trim() ||
+    (isUk
+      ? "Іменне відео від Святого Миколая, ілюстрована казка про вашу дитину та сімейні фотографії, які оживають. Спочатку бачите готовий результат — оплачуєте, лише якщо сподобалося."
+      : "Именное видео от Святого Николая, иллюстрированная сказка про вашего ребёнка и семейные фотографии, которые оживают. Сначала видите готовый результат — оплачиваете, только если понравилось.");
+  const showHeroQuickCtas = heroBlock?.showQuickPicker ?? true;
+
+  const resolvedStyleTiles =
+    storybookStyles.length > 0
+      ? storybookStyles.slice(0, 6).map((s) => ({
+          label: s.title,
+          src: s.previewImageUrl,
+        }))
+      : STORYBOOK_STYLE_TILES;
+
+  const resolvedReviews =
+    reviewsBlock && reviewsBlock.reviews.length > 0
+      ? reviewsBlock.reviews
+      : reviews.slice(0, 3);
+
+  const resolvedFaqItems: Array<{ q: BilingualText; a: BilingualText }> =
+    faqBlock && faqBlock.items.length > 0
+      ? faqBlock.items.map((it) => ({
+          q: { uk: it.question, ru: it.question },
+          a: { uk: it.answer, ru: it.answer },
+        }))
+      : HOME_FAQ;
+
+  const blogLimit = blogBlock?.limit && blogBlock.limit > 0 ? blogBlock.limit : 3;
 
   const videoEnabled = pricing.services.video?.enabled ?? true;
   const storybookEnabled = pricing.services.storybook?.enabled ?? true;
@@ -241,42 +371,48 @@ export function HomeRedesign({
 
   return (
     <div className="space-y-20 pb-2 sm:space-y-28">
+      {/* Optional seasonal promo banners added in Payload HomeTemplate */}
+      {bannerBlocks.length > 0 && (
+        <RenderBlocks
+          blocks={bannerBlocks}
+          services={services}
+          showcases={showcases}
+          articles={articles}
+        />
+      )}
+
       {/* ================================================================ */}
       {/* 1. OPEN-DESK HERO (NO AI EYEBROW PILL!)                          */}
       {/* ================================================================ */}
       <section className="pt-4 sm:pt-8">
         <div className="mx-auto max-w-3xl text-center">
           <h1 className="font-display text-4xl font-extrabold leading-[1.06] text-[var(--color-ink)] sm:text-5xl lg:text-[3.75rem]">
-            {isUk ? "Подарунки, від яких у близьких " : "Подарки, от которых у близких "}
-            <span className="relative inline-block">
-              <span>{isUk ? "загоряються очі" : "загораются глаза"}</span>
-              <HandUnderline className="pointer-events-none absolute -bottom-2 left-0 h-3 w-full" />
-            </span>
+            {renderHeroHeading(heroHeadingText)}
           </h1>
 
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-[var(--color-ink-2)] sm:text-lg">
-            {isUk
-              ? "Іменне відео від Святого Миколая, ілюстрована казка про вашу дитину та сімейні фотографії, які оживають. Спочатку бачите готовий результат — оплачуєте, лише якщо сподобалося."
-              : "Именное видео от Святого Николая, иллюстрированная сказка про вашего ребёнка и семейные фотографии, которые оживают. Сначала видите готовый результат — оплачиваете, только если понравилось."}
+            {heroSubtitleText}
           </p>
 
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <a href="#gifts" className="btn-primary px-7 py-3.5 text-sm sm:text-base">
-              {isUk ? "Обрати подарунок" : "Выбрать подарок"}
-              <ArrowDown className="h-4 w-4" aria-hidden="true" />
-            </a>
-            <a href="#how-it-works" className="btn-secondary px-6 py-3.5 text-sm sm:text-base">
-              <ListChecks className="h-4 w-4 text-[var(--color-accent)]" aria-hidden="true" />
-              {isUk ? "Як це працює" : "Как это работает"}
-            </a>
-          </div>
+          {showHeroQuickCtas && (
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <a href="#gifts" className="btn-primary px-7 py-3.5 text-sm sm:text-base">
+                {isUk ? "Обрати подарунок" : "Выбрать подарок"}
+                <ArrowDown className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <a href="#how-it-works" className="btn-secondary px-6 py-3.5 text-sm sm:text-base">
+                <ListChecks className="h-4 w-4 text-[var(--color-accent)]" aria-hidden="true" />
+                {isUk ? "Як це працює" : "Как это работает"}
+              </a>
+            </div>
+          )}
         </div>
 
         {/* 3 Tactile Gift Portals with matching decorated backgrounds */}
         <div id="gifts" className="mt-11 scroll-mt-24 grid grid-cols-1 gap-5 md:grid-cols-3">
           {videoEnabled && (
-            <a
-              href="#gift-video"
+            <Link
+              href={l("/svyatyj-mykolaj")}
               className="card-pattern-sky group flex min-w-0 flex-col justify-between overflow-hidden rounded-[28px] border border-[var(--color-sky-border)] p-5 transition duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]"
             >
               <div className="space-y-4">
@@ -311,15 +447,15 @@ export function HomeRedesign({
                 </div>
               </div>
               <div className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-sky-ink)]">
-                <span>{isUk ? "Дивитись приклад" : "Смотреть пример"}</span>
+                <span>{isUk ? "Детальніше про відео" : "Подробнее о видео"}</span>
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
               </div>
-            </a>
+            </Link>
           )}
 
           {storybookEnabled && (
-            <a
-              href="#gift-storybook"
+            <Link
+              href={l("/kazka")}
               className="card-pattern-butter group flex min-w-0 flex-col justify-between overflow-hidden rounded-[28px] border border-[var(--color-butter-border)] p-5 transition duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]"
             >
               <div className="space-y-4">
@@ -358,15 +494,15 @@ export function HomeRedesign({
                 </div>
               </div>
               <div className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-butter-ink)]">
-                <span>{isUk ? "Погортати казку" : "Полистать сказку"}</span>
+                <span>{isUk ? "Детальніше про казку" : "Подробнее о сказке"}</span>
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
               </div>
-            </a>
+            </Link>
           )}
 
           {photoEnabled && (
-            <a
-              href="#gift-photo"
+            <Link
+              href={l("/ozhyvyty-foto")}
               className="card-pattern-sage group flex min-w-0 flex-col justify-between overflow-hidden rounded-[28px] border border-[var(--color-sage-border)] p-5 transition duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]"
             >
               <div className="space-y-4">
@@ -407,51 +543,74 @@ export function HomeRedesign({
                 </div>
               </div>
               <div className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-sage-ink)]">
-                <span>{isUk ? "Дивитись до і після" : "Смотреть до и после"}</span>
+                <span>{isUk ? "Детальніше про оживлення" : "Подробнее об оживлении"}</span>
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
               </div>
-            </a>
+            </Link>
           )}
         </div>
 
-        {/* Calm honest trust strip */}
-        <ul className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
+        {/* Calm honest trust strip (editable via first Features block in Payload HomeTemplate) */}
+        {(() => {
+          const trustIcons = [
+            <IconPreviewEye key="ti-0" className="h-10 w-10 shrink-0" />,
+            <IconPrivacyShield key="ti-1" className="h-10 w-10 shrink-0" />,
+            <IconOneTimePay key="ti-2" className="h-10 w-10 shrink-0" />,
+            <IconDeliverySend key="ti-3" className="h-10 w-10 shrink-0" />,
+          ];
+          const defaultTrustItems = [
             {
-              icon: <IconPreviewEye className="h-10 w-10 shrink-0" />,
               title: isUk ? "Перегляд до оплати" : "Предпросмотр до оплаты",
               note: isUk ? "Спочатку оцінюєте результат" : "Сначала оцениваете результат",
             },
             {
-              icon: <IconPrivacyShield className="h-10 w-10 shrink-0" />,
               title: isUk ? "Вихідні фото видаляємо" : "Исходные фото удаляем",
               note: isUk ? "EXIF і геолокацію очищаємо одразу" : "EXIF и геолокацию очищаем сразу",
             },
             {
-              icon: <IconOneTimePay className="h-10 w-10 shrink-0" />,
               title: isUk ? "Без підписок" : "Без подписок",
               note: isUk ? "Разова оплата через Plata by mono" : "Разовая оплата через Plata by mono",
             },
             {
-              icon: <IconDeliverySend className="h-10 w-10 shrink-0" />,
               title: isUk ? "На пошту та в Telegram" : "На почту и в Telegram",
               note: isUk ? "Файли зберігаються 30 днів" : "Файлы хранятся 30 дней",
             },
-          ].map((item) => (
-            <li
-              key={item.title}
-              className="flex items-center gap-3.5 rounded-2xl border border-[var(--color-rule-2)] bg-[var(--color-surface)] px-4 py-3.5"
-            >
-              {item.icon}
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-[var(--color-ink)]">
-                  {item.title}
-                </div>
-                <div className="text-xs text-[var(--color-muted)]">{item.note}</div>
-              </div>
-            </li>
-          ))}
-        </ul>
+          ];
+          const trustItems =
+            trustFeaturesBlock && trustFeaturesBlock.items.length > 0
+              ? trustFeaturesBlock.items.map((it) => ({
+                  title: it.title,
+                  note: it.description || "",
+                }))
+              : defaultTrustItems;
+          const colsClass =
+            trustItems.length === 2
+              ? "sm:grid-cols-2"
+              : trustItems.length === 3
+              ? "sm:grid-cols-3"
+              : "sm:grid-cols-2 lg:grid-cols-4";
+
+          return (
+            <ul className={`mt-7 grid grid-cols-1 gap-3 ${colsClass}`}>
+              {trustItems.map((item, idx) => (
+                <li
+                  key={`${item.title}-${idx}`}
+                  className="flex items-center gap-3.5 rounded-2xl border border-[var(--color-rule-2)] bg-[var(--color-surface)] px-4 py-3.5"
+                >
+                  {trustIcons[idx % trustIcons.length]}
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[var(--color-ink)]">
+                      {item.title}
+                    </div>
+                    {item.note && (
+                      <div className="text-xs text-[var(--color-muted)]">{item.note}</div>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          );
+        })()}
       </section>
 
       {/* ================================================================ */}
@@ -812,8 +971,8 @@ export function HomeRedesign({
                 <div>
                   <h3 className="font-display text-lg font-extrabold text-[var(--color-ink)]">
                     {isUk
-                      ? "6 художніх стилів ілюстрацій"
-                      : "6 художественных стилей иллюстраций"}
+                      ? `${resolvedStyleTiles.length} художніх стилів ілюстрацій`
+                      : `${resolvedStyleTiles.length} художественных стилей иллюстраций`}
                   </h3>
                   <p className="text-xs text-[var(--color-muted)]">
                     {isUk
@@ -834,7 +993,7 @@ export function HomeRedesign({
             </div>
 
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-              {STORYBOOK_STYLE_TILES.map((tile) => (
+              {resolvedStyleTiles.map((tile) => (
                 <figure key={tile.src} className="group space-y-2">
                   <div className="overflow-hidden rounded-2xl shadow-xs">
                     <img
@@ -934,118 +1093,137 @@ export function HomeRedesign({
       {/* ================================================================ */}
       {/* 5. HOW IT WORKS + PRIVACY PROMISE                                */}
       {/* ================================================================ */}
-      <section id="how-it-works" className="scroll-mt-24 space-y-8">
-        <div className="mx-auto max-w-2xl space-y-2.5 text-center">
-          <h2 className="font-display text-3xl font-extrabold text-[var(--color-ink)] sm:text-4xl">
-            {isUk
-              ? "Як усе влаштовано — спокійно й без сюрпризів"
-              : "Как всё устроено — спокойно и без сюрпризов"}
-          </h2>
-          <p className="text-base text-[var(--color-ink-2)]">
-            {isUk
-              ? "Від ідеї до готового файлу минає кілька хвилин, і на кожному кроці ви контролюєте результат."
-              : "От идеи до готового файла проходит несколько минут, и на каждом шаге вы контролируете результат."}
-          </p>
-        </div>
+      {(() => {
+        const defaultSteps = [
+          {
+            title: isUk ? "Розкажіть про героя" : "Расскажите о герое",
+            description: isUk
+              ? "Заповніть коротку форму за 2–3 хвилини: ім’я, вік, привід і за бажанням фотографію."
+              : "Заполните короткую форму за 2–3 минуты: имя, возраст, повод и при желании фотографию.",
+          },
+          {
+            title: isUk ? "Подивіться прев’ю" : "Посмотрите превью",
+            description: isUk
+              ? "Переконайтеся, що ім’я звучить лагідно, дитина впізнається, а рух на фото виглядає природно."
+              : "Убедитесь, что имя звучит ласково, ребёнок узнаётся, а движение на фото выглядит естественно.",
+          },
+          {
+            title: isUk ? "Оплатіть один раз" : "Оплатите один раз",
+            description: isUk
+              ? "Захищена разова оплата через Plata by mono. Жодних підписок і прихованих продовжень."
+              : "Защищённая разовая оплата через Plata by mono. Никаких подписок и скрытых продлений.",
+          },
+          {
+            title: isUk ? "Скачайте або в Telegram" : "Скачайте или в Telegram",
+            description: isUk
+              ? "Готовий HD-файл або PDF одразу відкривається в замовленні. Посилання надішлемо на пошту, зберігаємо 30 днів."
+              : "Готовый HD-файл или PDF сразу открывается в заказе. Ссылку отправим на почту, храним 30 дней.",
+          },
+        ];
+        const stepIcons = [
+          <IconStepDetails key="s1" className="h-14 w-14" />,
+          <IconStepPreview key="s2" className="h-14 w-14" />,
+          <IconStepPay key="s3" className="h-14 w-14" />,
+          <IconStepReceive key="s4" className="h-14 w-14" />,
+        ];
+        const stepsList =
+          stepsBlock && stepsBlock.steps.length > 0 ? stepsBlock.steps : defaultSteps;
+        const stepsColsClass =
+          stepsBlock?.columns === 3
+            ? "grid-cols-1 gap-5 sm:grid-cols-3"
+            : "grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4";
+        const privacyTitle =
+          privacyBlock?.title?.trim() ||
+          (isUk
+            ? "Дбайливе ставлення до сімейних фотографій"
+            : "Бережное отношение к семейным фотографиям");
+        const privacyText =
+          privacyBlock?.text?.trim() ||
+          (isUk
+            ? "Одразу під час завантаження ми видаляємо EXIF-метадані та геолокацію. Фотографії дитини й близьких ніколи не публікуються на сайті та видаляються після створення подарунка."
+            : "Сразу при загрузке мы удаляем EXIF-метаданные и геолокацию. Фотографии ребёнка и близких никогда не публикуются на сайте и удаляются после создания подарка.");
+        const privacyHref = privacyBlock?.href?.trim() || "/konfidentsiynist";
 
-        <ol className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              num: "01",
-              icon: <IconStepDetails className="h-14 w-14" />,
-              title: isUk ? "Розкажіть про героя" : "Расскажите о герое",
-              desc: isUk
-                ? "Заповніть коротку форму за 2–3 хвилини: ім’я, вік, привід і за бажанням фотографію."
-                : "Заполните короткую форму за 2–3 минуты: имя, возраст, повод и при желании фотографию.",
-            },
-            {
-              num: "02",
-              icon: <IconStepPreview className="h-14 w-14" />,
-              title: isUk ? "Подивіться прев’ю" : "Посмотрите превью",
-              desc: isUk
-                ? "Переконайтеся, що ім’я звучить лагідно, дитина впізнається, а рух на фото виглядає природно."
-                : "Убедитесь, что имя звучит ласково, ребёнок узнаётся, а движение на фото выглядит естественно.",
-            },
-            {
-              num: "03",
-              icon: <IconStepPay className="h-14 w-14" />,
-              title: isUk ? "Оплатіть один раз" : "Оплатите один раз",
-              desc: isUk
-                ? "Захищена разова оплата через Plata by mono. Жодних підписок і прихованих продовжень."
-                : "Защищённая разовая оплата через Plata by mono. Никаких подписок и скрытых продлений.",
-            },
-            {
-              num: "04",
-              icon: <IconStepReceive className="h-14 w-14" />,
-              title: isUk ? "Скачайте або в Telegram" : "Скачайте или в Telegram",
-              desc: isUk
-                ? "Готовий HD-файл або PDF одразу відкривається в замовленні. Посилання надішлемо на пошту, зберігаємо 30 днів."
-                : "Готовый HD-файл или PDF сразу открывается в заказе. Ссылку отправим на почту, храним 30 дней.",
-            },
-          ].map((step) => (
-            <li key={step.num} className="tactile-card flex flex-col justify-between p-6">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  {step.icon}
-                  <span className="font-display text-sm font-extrabold text-[var(--color-muted)]">
-                    {step.num}
-                  </span>
-                </div>
-                <h3 className="font-display text-lg font-extrabold text-[var(--color-ink)]">
-                  {step.title}
-                </h3>
-                <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">
-                  {step.desc}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
-
-        {/* Privacy Promise Callout */}
-        <div className="flex flex-col items-start gap-4 rounded-3xl border border-[var(--color-sage-border)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between sm:p-7">
-          <div className="flex items-start gap-4">
-            <IconPrivacyShield className="h-12 w-12 shrink-0" />
-            <div className="space-y-1">
-              <h3 className="font-display text-lg font-extrabold text-[var(--color-ink)]">
+        return (
+          <section id="how-it-works" className="scroll-mt-24 space-y-8">
+            <div className="mx-auto max-w-2xl space-y-2.5 text-center">
+              <h2 className="font-display text-3xl font-extrabold text-[var(--color-ink)] sm:text-4xl">
+                {stepsBlock?.heading?.trim() ||
+                  (isUk
+                    ? "Як усе влаштовано — спокійно й без сюрпризів"
+                    : "Как всё устроено — спокойно и без сюрпризов")}
+              </h2>
+              <p className="text-base text-[var(--color-ink-2)]">
                 {isUk
-                  ? "Дбайливе ставлення до сімейних фотографій"
-                  : "Бережное отношение к семейным фотографиям"}
-              </h3>
-              <p className="max-w-3xl text-sm leading-relaxed text-[var(--color-ink-2)]">
-                {isUk
-                  ? "Одразу під час завантаження ми видаляємо EXIF-метадані та геолокацію. Фотографії дитини й близьких ніколи не публікуються на сайті та видаляються після створення подарунка."
-                  : "Сразу при загрузке мы удаляем EXIF-метаданные и геолокацию. Фотографии ребёнка и близких никогда не публикуются на сайте и удаляются после создания подарка."}
+                  ? "Від ідеї до готового файлу минає кілька хвилин, і на кожному кроці ви контролюєте результат."
+                  : "От идеи до готового файла проходит несколько минут, и на каждом шаге вы контролируете результат."}
               </p>
             </div>
-          </div>
-          <Link
-            href={l("/konfidentsiynist")}
-            className="btn-secondary shrink-0 px-4 py-2 text-xs"
-          >
-            {isUk ? "Політика приватності" : "Политика приватности"}
-          </Link>
-        </div>
-      </section>
+
+            <ol className={`grid ${stepsColsClass}`}>
+              {stepsList.map((step, idx) => (
+                <li
+                  key={`${step.title}-${idx}`}
+                  className="tactile-card flex flex-col justify-between p-6"
+                >
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      {stepIcons[idx % stepIcons.length]}
+                      <span className="font-display text-sm font-extrabold text-[var(--color-muted)]">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                    </div>
+                    <h3 className="font-display text-lg font-extrabold text-[var(--color-ink)]">
+                      {step.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">
+                      {step.description}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            {/* Privacy Promise Callout */}
+            <div className="flex flex-col items-start gap-4 rounded-3xl border border-[var(--color-sage-border)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between sm:p-7">
+              <div className="flex items-start gap-4">
+                <IconPrivacyShield className="h-12 w-12 shrink-0" />
+                <div className="space-y-1">
+                  <h3 className="font-display text-lg font-extrabold text-[var(--color-ink)]">
+                    {privacyTitle}
+                  </h3>
+                  <p className="max-w-3xl text-sm leading-relaxed text-[var(--color-ink-2)]">
+                    {privacyText}
+                  </p>
+                </div>
+              </div>
+              <Link href={l(privacyHref)} className="btn-secondary shrink-0 px-4 py-2 text-xs">
+                {isUk ? "Політика приватності" : "Политика приватности"}
+              </Link>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* ================================================================ */}
       {/* 6. REVIEWS (ONLY WHEN REAL REVIEWS EXIST IN PAYLOAD)             */}
       {/* ================================================================ */}
-      {reviews.length > 0 && (
+      {resolvedReviews.length > 0 && (
         <section className="space-y-7">
           <div className="space-y-2">
             <h2 className="font-display text-3xl font-extrabold text-[var(--color-ink)] sm:text-4xl">
-              {isUk ? "Відгуки сімей" : "Отзывы семей"}
+              {reviewsBlock?.heading?.trim() || (isUk ? "Відгуки сімей" : "Отзывы семей")}
             </h2>
             <p className="text-base text-[var(--color-ink-2)]">
-              {isUk
-                ? "Живі враження батьків і близьких, які вже подарували VideoVitannya."
-                : "Живые впечатления родителей и близких, которые уже подарили VideoVitannya."}
+              {reviewsBlock?.eyebrow?.trim() ||
+                (isUk
+                  ? "Живі враження батьків і близьких, які вже подарували VideoVitannya."
+                  : "Живые впечатления родителей и близких, которые уже подарили VideoVitannya.")}
             </p>
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-            {reviews.slice(0, 3).map((review) => {
+            {resolvedReviews.map((review) => {
               if (review.reviewType === "instagram") {
                 const embedUrl = toInstagramEmbedUrl(review.instagramUrl);
                 return (
@@ -1135,11 +1313,18 @@ export function HomeRedesign({
       {/* 7. FAQ                                                           */}
       {/* ================================================================ */}
       <FaqSection
-        items={HOME_FAQ}
-        title={{ uk: "Часті запитання", ru: "Частые вопросы" }}
+        items={resolvedFaqItems}
+        title={{
+          uk: faqBlock?.heading?.trim() || "Часті запитання",
+          ru: faqBlock?.heading?.trim() || "Частые вопросы",
+        }}
         subtitle={{
-          uk: "Усе важливе про перегляд до оплати, приватність фотографій, друк і оплату.",
-          ru: "Всё важное про предпросмотр, приватность фотографий, печать и оплату.",
+          uk:
+            faqBlock?.subtitle?.trim() ||
+            "Усе важливе про перегляд до оплати, приватність фотографій, друк і оплату.",
+          ru:
+            faqBlock?.subtitle?.trim() ||
+            "Всё важное про предпросмотр, приватность фотографий, печать и оплату.",
         }}
       />
 
@@ -1151,7 +1336,8 @@ export function HomeRedesign({
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-1.5">
               <h2 className="font-display text-3xl font-extrabold text-[var(--color-ink)] sm:text-4xl">
-                {isUk ? "Корисне з блогу" : "Полезное из блога"}
+                {blogBlock?.heading?.trim() ||
+                  (isUk ? "Корисне з блогу" : "Полезное из блога")}
               </h2>
               <p className="text-base text-[var(--color-ink-2)]">
                 {isUk
@@ -1160,12 +1346,22 @@ export function HomeRedesign({
               </p>
             </div>
             <Link href={l("/blog")} className="btn-secondary px-5 py-2.5 text-sm">
-              {isUk ? "Усі статті" : "Все статьи"}
+              {blogBlock?.viewAllLabel?.trim() || (isUk ? "Усі статті" : "Все статьи")}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
-          <ArticleCards articles={articles.slice(0, 3)} />
+          <ArticleCards articles={articles.slice(0, blogLimit)} />
         </section>
+      )}
+
+      {/* Optional custom CMS blocks added by editors in Payload HomeTemplate */}
+      {extraCustomBlocks.length > 0 && (
+        <RenderBlocks
+          blocks={extraCustomBlocks}
+          services={services}
+          showcases={showcases}
+          articles={articles}
+        />
       )}
 
       {/* ================================================================ */}
@@ -1174,14 +1370,16 @@ export function HomeRedesign({
       <section className="cta-banner-pattern relative overflow-hidden rounded-[32px] border border-[var(--color-butter-border)] px-6 py-10 text-center shadow-[var(--shadow-card)] sm:px-12 sm:py-14">
         <div className="mx-auto max-w-2xl space-y-5">
           <h2 className="font-display text-3xl font-extrabold text-[var(--color-ink)] sm:text-4xl">
-            {isUk
-              ? "Готові зробити подарунок, який захочеться переглядати?"
-              : "Готовы сделать подарок, который захочется пересматривать?"}
+            {ctaBlock?.heading?.trim() ||
+              (isUk
+                ? "Готові зробити подарунок, який захочеться переглядати?"
+                : "Готовы сделать подарок, который захочется пересматривать?")}
           </h2>
           <p className="text-base leading-relaxed text-[var(--color-ink-2)]">
-            {isUk
-              ? "Оберіть формат — заповнення займе пару хвилин, а готовий результат ви побачите ще до оплати."
-              : "Выберите формат — заполнение займёт пару минут, а готовый результат вы увидите ещё до оплаты."}
+            {ctaBlock?.subtitle?.trim() ||
+              (isUk
+                ? "Оберіть формат — заповнення займе пару хвилин, а готовий результат ви побачите ще до оплати."
+                : "Выберите формат — заполнение займёт пару минут, а готовый результат вы увидите ещё до оплаты.")}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             {videoEnabled && (
@@ -1201,6 +1399,15 @@ export function HomeRedesign({
               <Link href={l("/create/photo-animation")} className="btn-secondary px-6 py-3.5 text-sm">
                 <ImagePlay className="h-4 w-4 text-[var(--color-sage-ink)]" aria-hidden="true" />
                 {isUk ? "Оживити фото" : "Оживить фото"}
+              </Link>
+            )}
+            {!videoEnabled && !storybookEnabled && !photoEnabled && ctaBlock?.buttonLabel && (
+              <Link
+                href={ctaBlock.buttonHref?.startsWith("#") ? ctaBlock.buttonHref : l(ctaBlock.buttonHref || "/tsiny")}
+                className="btn-primary px-6 py-3.5 text-sm"
+              >
+                {ctaBlock.buttonLabel}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             )}
           </div>

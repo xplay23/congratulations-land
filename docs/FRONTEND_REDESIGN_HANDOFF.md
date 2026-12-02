@@ -4,7 +4,7 @@
 
 ## Общая задача
 
-Полностью обновить публичный фронт VideoVitannya в едином тёплом тактильном стиле ([DESIGN.md](../DESIGN.md)). **Все публичные экраны сайта (UA `/` и RU `/ru`) полностью переведены на новую дизайн-систему**: главная, все страницы услуг (3 активные + 4 будущих формата), цены, блог, инфостраницы, шапка, футер, все 3 формы заказа (`/create/*`), страницы заказов и личный кабинет (`/orders/[id]`, `/photo-orders/[id]`, `/my-orders`), а также брендированная страница 404. Старые тёмно-фиолетовые экраны и неиспользуемые legacy-компоненты (`HomePageClient.tsx`, `VisualOptionCards.tsx`) полностью удалены. Следующий шаг — подключить управление текстами, FAQ, стилями и промо-блоками главной через Payload `HomeTemplate` (Вариант А, без миграций БД). Юридические тексты и проверка коммерческого запуска идут параллельным треком ([LEGAL_HANDOFF.md](LEGAL_HANDOFF.md)).
+Полностью обновить публичный фронт VideoVitannya в едином тёплом тактильном стиле ([DESIGN.md](../DESIGN.md)). **Все публичные экраны сайта (UA `/` и RU `/ru`) полностью переведены на новую дизайн-систему**: главная (с подключённым управлением из Payload `HomeTemplate` + `StorybookStyles` по Варианту А, без миграций БД), все страницы услуг (3 активные + 4 будущих формата), цены, блог, инфостраницы, шапка, футер, все 3 формы заказа (`/create/*`), страницы заказов и личный кабинет (`/orders/[id]`, `/photo-orders/[id]`, `/my-orders`), а также брендированная страница 404. Старые тёмно-фиолетовые экраны и неиспользуемые legacy-компоненты (`HomePageClient.tsx`, `VisualOptionCards.tsx`) полностью удалены. Юридические тексты и проверка коммерческого запуска идут параллельным треком ([LEGAL_HANDOFF.md](LEGAL_HANDOFF.md)).
 
 ## Что уже сделано и согласовано (UA + RU)
 
@@ -42,13 +42,27 @@
      - `/my-orders` ([page.tsx](../src/app/(site)/my-orders/page.tsx), `childName` в [my-orders/route.ts](../src/app/api/my-orders/route.ts)) — открытый Email OTP-вход и светлый список заказов с фильтрами, тактильными иконками продуктов и именем ребёнка.
    - **Страница 404 ([not-found.tsx](../src/app/(site)/not-found.tsx)):** двуязычная страница в стиле `DESIGN.md` с иллюстрацией книги-компаса и быстрыми карточками трёх подарков.
 
-## Следующий шаг (управление главной из Payload и выкатка)
+6. **Управление главной из Payload `HomeTemplate` и `StorybookStyles` (Вариант А, без миграций БД) + финальные правки:**
+   - [src/app/(site)/page.tsx](../src/app/(site)/page.tsx) загружает `getCmsHomeTemplate(locale)`, `getCmsServices(locale)`, `getStorybookPublicConfig()` вместе с `Showcases`, `Reviews` и `Posts`.
+   - [HomeRedesign.tsx](../src/components/HomeRedesign.tsx) подставляет из `HomeTemplate` заголовки и тексты Hero (с автоматическим `HandUnderline`), первый блок «Преимущества» (`features`) в 4-карточную полосу доверия под Hero, Шаги (`StepsBlock`), Приватность (`PrivacyTrustBlock`), Отзывы (`ReviewsBlock` с `mode`/`limit`), FAQ (`FAQBlock`), Блог (`BlogGridBlock`), финальный CTA (`CTABlock`), сезонные баннеры (`BannerBlock` сверху) и любые дополнительные блоки конструктора перед CTA (`RenderBlocks`), а 6 плиток стилей сказок тянет напрямую из `StorybookStyles`.
+   - 3 карточки подарков в Hero ведут напрямую на страницы услуг (`/svyatyj-mykolaj`, `/kazka`, `/ozhyvyty-foto` и `/ru/...`).
+   - В [SiteFooter.tsx](../src/components/SiteFooter.tsx) убран двойной нижний отступ под строкой копирайта (`pb-6 sm:pb-7`).
+   - В локальной БД (`home_template`) синхронизированы утверждённые UA/RU тексты нового дизайна, добавлен блок `features` («Полоса доверия под Hero» / «Смуга довіри під Hero») и удалён устаревший текстовый блок `home_template_blocks_text`.
+   - Проведён полный автоматический аудит всех 30 страниц (15 UA + 15 RU) и статический скан переводов: **100% паритет UA/RU**, 0 ошибок консоли, 0 битых изображений, 0 переполнений.
 
-1. **Возврат управления главной страницей в Payload `HomeTemplate` (Вариант А, без миграций БД):**
-   - Подключить `getCmsHomeTemplate(locale)` и `StorybookStyles` в [src/app/(site)/page.tsx](../src/app/(site)/page.tsx) и [HomeRedesign.tsx](../src/components/HomeRedesign.tsx), сохранив новый визуальный дизайн 1 в 1, но сделав редактируемыми из админки Hero, шаги, приватность, FAQ, финальный CTA, плитки стилей сказок и произвольные промо-блоки (`RenderBlocks`).
-2. **Юридический трек и выкатка на production:**
-   - Финальные тексты оферты, политики и контактов ведутся по [LEGAL_HANDOFF.md](LEGAL_HANDOFF.md).
-   - Перед деплоем на production синхронизировать локальные правки в PostgreSQL (`services.fallback_image_url`, переводы `uk`-локали `ozhyvyty-foto` и обновлённый `HomeTemplate`).
+## Следующий шаг — деплой редизайна на production (новый чат)
+
+1. **Выкатка кода и сборки (`Dockerfile` / `deploy/compose.production.yaml`):**
+   - Запушить ветку `main` и пересобрать контейнер приложения (схема БД Payload НЕ менялась — миграции не требуются, `PAYLOAD_DB_PUSH: "false"` безопасно сохраняется).
+2. **Синхронизация данных в прод PostgreSQL (через админку Payload или SQL в UTF-8):**
+   - Обновить обложку услуги оживления фото: `services.fallback_image_url = '/samples/photo_animation_cover.webp'` и проверить перевод 6 строк `uk`-локали у `ozhyvyty-foto`.
+   - Обновить глобал `Шаблоны → Главная страница` (`home_template`) для обеих локалей `uk` и `ru`:
+     - утверждённые тексты нового дизайна для блоков `hero`, `steps` (4 шага без дублирующих цифр в заголовках), `privacy-trust`, `reviews`, `faq`, `blog-grid`, `cta`;
+     - добавить блок `Преимущества` (`features`, 4 пункта) «Полоса доверия под Hero» / «Смуга довіри під Hero» сразу после Hero;
+     - удалить устаревший блок `text` (`home_template_blocks_text`), если он есть на проде.
+3. **Смоук-проверка на production после деплоя:**
+   - Проверить `/` и `/ru`, страницы услуг (`/svyatyj-mykolaj`, `/kazka`, `/ozhyvyty-foto`), формы (`/create/video`, `/create/storybook`, `/create/photo-animation`), `/my-orders`, `/tsiny`, `/blog`, `/404` и админку `/admin/globals/home-template` (сохранение с мгновенной инвалидацией кэша).
+4. **Юридический трек (параллельно):** финальные тексты оферты, политики и контактов ведутся по [LEGAL_HANDOFF.md](LEGAL_HANDOFF.md).
 
 ## Локальная проверка и технические заметки
 

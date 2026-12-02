@@ -74,7 +74,7 @@ export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
     (lang === "uk" || !/Усі права/i.test(cleanedCopyrightHtml!));
 
   return (
-    <footer className="relative mt-14 bg-[var(--color-paper-2)] pb-14 sm:mt-16 sm:pb-10">
+    <footer className="relative mt-14 bg-[var(--color-paper-2)] sm:mt-16">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-[26px] left-0 h-[28px] w-full overflow-hidden sm:-top-[32px] sm:h-[34px]"
@@ -86,7 +86,7 @@ export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
           />
         </svg>
       </div>
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14">
+      <div className="mx-auto max-w-6xl px-4 pb-6 pt-12 sm:px-6 sm:pb-7 sm:pt-14">
         <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div className="space-y-4">
             <Link href={l("/")} className="inline-flex items-center gap-3">
