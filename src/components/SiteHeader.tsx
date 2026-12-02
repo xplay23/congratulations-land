@@ -93,12 +93,7 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
     },
   ];
 
-  const rawItems: CmsNavItem[] =
-    lang === "ru"
-      ? defaultItems
-      : shell?.headerItems && shell.headerItems.length > 0
-        ? shell.headerItems
-        : defaultItems;
+  const rawItems: CmsNavItem[] = defaultItems;
 
   const isEnabledItem = (item: CmsNavItem): boolean => {
     if (!item.serviceKey || item.serviceKey === "none") return true;

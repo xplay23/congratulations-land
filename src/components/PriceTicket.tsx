@@ -47,27 +47,41 @@ export function PriceTicket({
   variant,
   price,
   details,
+  cutoutBgClass,
+  surfaceClass,
+  onMedia = false,
 }: {
   variant: TicketVariant;
   price: string;
   details: ReactNode;
+  cutoutBgClass?: string;
+  surfaceClass?: string;
+  onMedia?: boolean;
 }) {
   const s = VARIANT_STYLES[variant];
+  const notchBg = cutoutBgClass ?? s.cutoutBg;
+  const resolvedSurface = onMedia
+    ? "bg-[var(--color-surface)]/96 backdrop-blur-xs"
+    : surfaceClass ?? s.surface;
 
   return (
     <div
-      className={`relative inline-flex shrink-0 items-center gap-3.5 rounded-2xl border-2 px-5 py-3 shadow-[var(--shadow-card)] -rotate-[0.8deg] ${s.surface} ${s.border}`}
+      className={`relative inline-flex shrink-0 items-center gap-3.5 rounded-2xl border-2 px-5 py-3 shadow-[var(--shadow-card)] -rotate-[0.8deg] ${resolvedSurface} ${s.border}`}
     >
-      {/* Left die-cut notch */}
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute -left-[9px] top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-r-2 ${s.cutoutBg} ${s.border}`}
-      />
-      {/* Right die-cut notch */}
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute -right-[9px] top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-l-2 ${s.cutoutBg} ${s.border}`}
-      />
+      {!onMedia && (
+        <>
+          {/* Left die-cut notch */}
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute -left-[9px] top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-r-2 ${notchBg} ${s.border}`}
+          />
+          {/* Right die-cut notch */}
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute -right-[9px] top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-l-2 ${notchBg} ${s.border}`}
+          />
+        </>
+      )}
 
       {/* Tiny decorative tag eyelet */}
       <span

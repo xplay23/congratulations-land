@@ -42,12 +42,7 @@ export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
     },
   ];
 
-  const columns: CmsSiteShell["footerColumns"] =
-    lang === "ru"
-      ? defaultColumns
-      : shell?.footerColumns && shell.footerColumns.length > 0
-        ? shell.footerColumns
-        : defaultColumns;
+  const columns: CmsSiteShell["footerColumns"] = defaultColumns;
 
   const legalLinks =
     shell?.footerLegalLinks && shell.footerLegalLinks.length > 0
@@ -72,6 +67,11 @@ export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
         .replace(/\b(?:Украина|Україна)\b/gi, "")
         .trim()
     : undefined;
+
+  const hasCompleteCopyright =
+    Boolean(cleanedCopyrightHtml) &&
+    (cleanedCopyrightHtml!.includes("©") || cleanedCopyrightHtml!.includes(brandName)) &&
+    (lang === "uk" || !/Усі права/i.test(cleanedCopyrightHtml!));
 
   return (
     <footer className="relative mt-14 bg-[var(--color-paper-2)] pb-14 sm:mt-16 sm:pb-10">
@@ -99,18 +99,11 @@ export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
                 {brandName}
               </span>
             </Link>
-            {shell?.footerTextHtml && lang === "uk" ? (
-              <div
-                className="max-w-xs text-sm leading-relaxed text-[var(--color-ink-2)] [&_p]:m-0"
-                dangerouslySetInnerHTML={{ __html: shell.footerTextHtml }}
-              />
-            ) : (
-              <p className="max-w-xs text-sm leading-relaxed text-[var(--color-ink-2)]">
-                {isUk
-                  ? "Тепла майстерня персональних подарунків: відео від Святого Миколая, іменні ілюстровані казки та оживлення сімейних фото."
-                  : "Тёплая мастерская персональных подарков: видео от Святого Николая, именные иллюстрированные сказки и оживление семейных фото."}
-              </p>
-            )}
+            <p className="max-w-xs text-sm leading-relaxed text-[var(--color-ink-2)]">
+              {isUk
+                ? "Тепла майстерня персональних подарунків: відео від Святого Миколая, іменні ілюстровані казки та оживлення сімейних фото."
+                : "Тёплая мастерская персональных подарков: видео от Святого Николая, именные иллюстрированные сказки и оживление семейных фото."}
+            </p>
 
             {shell?.socialLinks && shell.socialLinks.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
@@ -179,8 +172,8 @@ export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-2 border-t border-[var(--color-rule)] pt-6 text-xs text-[var(--color-muted)] sm:flex-row sm:items-center sm:justify-between">
-          {cleanedCopyrightHtml && (lang === "uk" || !/Усі права/i.test(cleanedCopyrightHtml)) ? (
+        <div className="mt-12 flex flex-col gap-3 border-t border-[var(--color-rule)] pt-6 text-xs text-[var(--color-muted)] sm:flex-row sm:items-center sm:justify-between">
+          {hasCompleteCopyright && cleanedCopyrightHtml ? (
             <div
               className="[&_p]:m-0"
               dangerouslySetInnerHTML={{ __html: cleanedCopyrightHtml }}
@@ -190,6 +183,30 @@ export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
               © 2026 {brandName}. {isUk ? "Усі права захищено." : "Все права защищены."}
             </span>
           )}
+
+          <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[var(--color-muted)]">
+            <span>Made by</span>
+            <a
+              href="https://express.agency/en"
+              target="_blank"
+              rel="nofollow noopener noreferrer"
+              aria-label="Express Agency"
+              className="inline-flex items-center gap-1 font-[750] tracking-[0.04em] text-[#29232c] underline-offset-[3px] hover:underline"
+            >
+              <span className="text-[#bf286e]">EXPRESS</span>
+              <svg
+                width="16"
+                height="14"
+                viewBox="0 0 16 14"
+                aria-hidden="true"
+                className="shrink-0"
+              >
+                <path fill="#0657e5" d="M0 0h3.5l7 7-7 7H0l7-7z" />
+                <path fill="#00ba92" d="M5.5 0H9l7 7-7 7H5.5l7-7z" />
+              </svg>
+              <span>AGENCY</span>
+            </a>
+          </p>
         </div>
       </div>
     </footer>

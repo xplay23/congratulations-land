@@ -118,6 +118,33 @@ body {
   --band-texture-size: 260px 260px;
 }
 
+/* Warm storybook thematic wallpaper: open books, stars, crescent moon, feather quills & golden sparkles */
+.band-butter {
+  --band-bg: var(--color-butter-bg);
+  --band-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%239E5A14' stroke-opacity='0.15' stroke-width='1.7'%3E%3Cpath d='M28 34c6-3 12-3 17 0v17c-5-3-11-3-17 0V34zM45 34c6-3 12-3 17 0v17c-5-3-11-3-17 0V34z' transform='rotate(-7 45 42)'/%3E%3Cpath d='M188 150c5-2.5 10-2.5 14 0v14c-4-2.5-9-2.5-14 0v-14zM202 150c5-2.5 10-2.5 14 0v14c-4-2.5-9-2.5-14 0v-14z' transform='rotate(8 202 157)'/%3E%3Cpath d='M134 46l3.2 8.5 8.5 3.2-8.5 3.2-3.2 8.5-3.2-8.5-8.5-3.2 8.5-3.2z'/%3E%3Cpath d='M52 184l2.5 6.5 6.5 2.5-6.5 2.5-2.5 6.5-2.5-6.5-6.5-2.5 6.5-2.5z'/%3E%3Cpath d='M214 34c-6 2-10 8-9 15 1 6 7 11 14 10-4 2-10 1-14-3-4-4-5-11-2-16 2-3 6-6 11-6z'/%3E%3Cpath d='M118 204c6-12 18-16 26-16-4 8-8 16-22 20M116 210l8-8'/%3E%3C/g%3E%3Cg fill='%23DC593D' fill-opacity='0.16'%3E%3Ccircle cx='92' cy='28' r='2.8'/%3E%3Ccircle cx='168' cy='102' r='3.6'/%3E%3Ccircle cx='226' cy='218' r='3.2'/%3E%3C/g%3E%3Cg fill='%23E5A832' fill-opacity='0.34'%3E%3Ccircle cx='34' cy='120' r='2.8'/%3E%3Ccircle cx='96' cy='228' r='3'/%3E%3Ccircle cx='176' cy='42' r='2.6'/%3E%3Ccircle cx='234' cy='108' r='3.4'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  --band-texture-size: 260px 260px;
+}
+
+/* Warm decorated storybook hero card surface (sunlit glows + subtle storybook line motifs) */
+.hero-butter-pattern {
+  background-color: var(--color-butter-bg);
+  background-image:
+    radial-gradient(circle at 8% 10%, oklch(98.8% 0.02 88 / 0.78) 0%, transparent 45%),
+    radial-gradient(circle at 92% 16%, oklch(92.5% 0.055 48 / 0.42) 0%, transparent 46%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%239E5A14' stroke-opacity='0.12' stroke-width='1.5'%3E%3Cpath d='M26 30c5.5-2.6 11-2.6 16 0v16c-5-2.6-10.5-2.6-16 0V30zM42 30c5.5-2.6 11-2.6 16 0v16c-5-2.6-10.5-2.6-16 0V30z' transform='rotate(-8 42 38)'/%3E%3Cpath d='M184 42l2.8 7.5 7.5 2.8-7.5 2.8-2.8 7.5-2.8-7.5-7.5-2.8 7.5-2.8z'/%3E%3Cpath d='M52 174l2.2 5.8 5.8 2.2-5.8 2.2-2.2 5.8-2.2-5.8-5.8-2.2 5.8-2.2z'/%3E%3Cpath d='M168 164c-5 2-8.5 7-7.5 13 .8 5 6 9 12 8.2-3.5 1.8-8.5 1-12-2.4-3.5-3.4-4.2-9.2-1.6-13.6 1.6-2.8 5-5 9.1-5.2z'/%3E%3Cpath d='M104 94c4-5 11-5 15 0'/%3E%3C/g%3E%3Cg fill='%23E5A832' fill-opacity='0.28'%3E%3Ccircle cx='108' cy='28' r='2.6'/%3E%3Ccircle cx='214' cy='112' r='3.2'/%3E%3Ccircle cx='24' cy='116' r='2.4'/%3E%3Ccircle cx='126' cy='204' r='2.8'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 240px 240px;
+}
+
+/* Soft decorated sage-paper surface for photo-animation pricing & feature panels */
+.hero-sage-pattern {
+  background-color: var(--color-sage-bg);
+  background-image:
+    radial-gradient(circle at 8% 12%, oklch(98.8% 0.014 152 / 0.72) 0%, transparent 45%),
+    radial-gradient(circle at 92% 88%, oklch(93.5% 0.042 86 / 0.45) 0%, transparent 48%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23236B4B' stroke-opacity='0.12' stroke-width='1.5'%3E%3Crect x='24' y='24' width='22' height='26' rx='3.5' transform='rotate(-8 35 37)'/%3E%3Cline x1='28' y1='42' x2='42' y2='42' transform='rotate(-8 35 37)'/%3E%3Cpath d='M180 44c-3-3.8-8.5-1.6-8.5 2.6 0 3.8 8.5 8.8 8.5 8.8s8.5-5 8.5-8.8c0-4.2-5.5-6.4-8.5-2.6z'/%3E%3Cpath d='M54 176l2.4 6.2 6.2 2.4-6.2 2.4-2.4 6.2-2.4-6.2-6.2-2.4 6.2-2.4z'/%3E%3Cpath d='M162 164c5-6 13-6 18 0M166 171c3-3.8 8-3.8 11 0'/%3E%3C/g%3E%3Cg fill='%23E5A832' fill-opacity='0.28'%3E%3Ccircle cx='104' cy='28' r='2.6'/%3E%3Ccircle cx='212' cy='112' r='3.2'/%3E%3Ccircle cx='24' cy='116' r='2.4'/%3E%3Ccircle cx='124' cy='204' r='2.8'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 240px 240px;
+}
+
 /* Three distinct subtle tactile surface textures for the 3 Hero product cards (whisper-soft, zero clutter) */
 .card-pattern-sky {
   background-color: var(--color-sky-bg);
@@ -163,6 +190,20 @@ body {
   background-size: 100% 100%, 16px 16px;
 }
 
+.card-pattern-blush {
+  background-color: oklch(95.4% 0.024 38);
+  /* Whisper-soft warm coral-peach linen weave for upcoming & gift accent cards */
+  background-image:
+    radial-gradient(circle at 96% 4%, oklch(98.8% 0.014 42 / 0.64) 0%, transparent 56%),
+    repeating-linear-gradient(
+      45deg,
+      oklch(58% 0.095 28 / 0.03) 0px,
+      oklch(58% 0.095 28 / 0.03) 1px,
+      transparent 1px,
+      transparent 13px
+    );
+}
+
 /* Delicate printed-book page texture for the interactive storybook right page */
 .book-page-texture {
   background-color: oklch(97.8% 0.02 85);
@@ -180,6 +221,73 @@ body {
     radial-gradient(circle at 92% 88%, oklch(93.5% 0.065 86 / 0.65) 0%, transparent 50%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23B85D3B' stroke-opacity='0.13' stroke-width='1.5'%3E%3Cpath d='M36 28l3 8 8 3-8 3-3 8-3-8-8-3 8-3z'/%3E%3Cpath d='M174 134l2.4 6.4 6.4 2.4-6.4 2.4-2.4 6.4-2.4-6.4-6.4-2.4 6.4-2.4z'/%3E%3Crect x='158' y='34' width='20' height='16' rx='3.5' transform='rotate(10 168 42)'/%3E%3Cpath d='M168 34v16M163 34c-2-4.5 3.5-6.5 5-2M173 34c2-4.5-3.5-6.5-5-2' transform='rotate(10 168 42)'/%3E%3Cpath d='M48 164c-3-3.8-8.5-1.6-8.5 2.6 0 3.8 8.5 8.8 8.5 8.8s8.5-5 8.5-8.8c0-4.2-5.5-6.4-8.5-2.6z' transform='rotate(-10 48 168)'/%3E%3Cpath d='M104 82c5-6 13-6 18 0'/%3E%3C/g%3E%3Cg fill='%23E5A832' fill-opacity='0.28'%3E%3Ccircle cx='96' cy='32' r='2.8'/%3E%3Ccircle cx='196' cy='92' r='3.4'/%3E%3Ccircle cx='24' cy='112' r='2.4'/%3E%3Ccircle cx='126' cy='186' r='3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
   background-size: 100% 100%, 100% 100%, 220px 220px;
+}
+
+/* Uniform whisper-soft textures for full-bleed split wave bands (zero corner highlight) */
+.split-half-butter {
+  background-color: var(--color-butter-bg);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      oklch(54% 0.085 62 / 0.028) 0px,
+      oklch(54% 0.085 62 / 0.028) 1px,
+      transparent 1px,
+      transparent 10px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      oklch(54% 0.085 62 / 0.018) 0px,
+      oklch(54% 0.085 62 / 0.018) 1px,
+      transparent 1px,
+      transparent 44px
+    );
+}
+
+.split-half-sky {
+  background-color: var(--color-sky-bg);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    oklch(50% 0.075 236 / 0.032) 0px,
+    oklch(50% 0.075 236 / 0.032) 1px,
+    transparent 1px,
+    transparent 12px
+  );
+}
+
+/* Soft horizontal ribbon that fades seamlessly into transparency on left & right edges */
+.colophon-ribbon {
+  position: relative;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(99.4% 0.004 85 / 0.88) 9%,
+    oklch(99.4% 0.004 85 / 0.88) 91%,
+    transparent 100%
+  );
+}
+
+.colophon-ribbon::before,
+.colophon-ribbon::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-butter-border) 12%,
+    var(--color-butter-border) 88%,
+    transparent 100%
+  );
+}
+
+.colophon-ribbon::before {
+  top: 0;
+}
+
+.colophon-ribbon::after {
+  bottom: 0;
 }
 
 h1,

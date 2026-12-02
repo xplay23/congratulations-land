@@ -1,12 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Clock } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
 import { BLOG_HUBS, type BlogArticleItem } from "@/lib/site-content";
 import type { CmsBlogPostItem } from "@/lib/cms-content";
 
 type ArticleCardInput = CmsBlogPostItem | BlogArticleItem;
+
+function getHubPillClass(hubSlug: string): string {
+  const lower = hubSlug.toLowerCase();
+  if (/mykolaj|nikolaj|video/.test(lower)) {
+    return "bg-[var(--color-sky-bg)] text-[var(--color-sky-ink)]";
+  }
+  if (/kazk|skazk|book/.test(lower)) {
+    return "bg-[var(--color-butter-bg)] text-[var(--color-butter-ink)]";
+  }
+  if (/foto|photo/.test(lower)) {
+    return "bg-[var(--color-sage-bg)] text-[var(--color-sage-ink)]";
+  }
+  return "bg-[var(--color-paper-2)] text-[var(--color-ink)]";
+}
 
 function normalizeCard(article: ArticleCardInput, lang: "uk" | "ru") {
   if ("hubSlug" in article) {
@@ -37,6 +51,7 @@ export function ArticleCards({ articles }: { articles: ArticleCardInput[] }) {
     <div className="grid gap-5 md:grid-cols-3">
       {articles.map((raw) => {
         const article = normalizeCard(raw, lang);
+        const pillClass = getHubPillClass(article.hubSlug);
         return (
           <Link
             key={`${article.hubSlug}-${article.slug}`}
@@ -45,10 +60,13 @@ export function ArticleCards({ articles }: { articles: ArticleCardInput[] }) {
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="rounded-full bg-[var(--color-paper-2)] px-3 py-1 font-semibold text-[var(--color-ink)]">
+                <span className={`rounded-full px-3 py-1 font-semibold ${pillClass}`}>
                   {article.hubLabel}
                 </span>
-                <span className="text-[var(--color-muted)]">{article.readTime}</span>
+                <span className="inline-flex items-center gap-1 text-[var(--color-muted)]">
+                  <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {article.readTime}
+                </span>
               </div>
               <h3 className="font-display text-lg font-extrabold leading-snug text-[var(--color-ink)] transition group-hover:text-[var(--color-accent)]">
                 {article.title}

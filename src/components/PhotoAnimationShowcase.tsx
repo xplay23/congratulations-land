@@ -170,7 +170,7 @@ export function PhotoAnimationShowcase({
                 <div
                   className={`relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[var(--color-paper-2)] transition ${
                     active
-                      ? "ring-2 ring-[var(--color-sage-ink)] ring-offset-2 ring-offset-[var(--color-paper)]"
+                      ? "ring-2 ring-[var(--color-sage-ink)] ring-offset-2 ring-offset-[var(--color-sage-bg)]"
                       : "opacity-80 group-hover:opacity-100"
                   }`}
                 >
@@ -178,7 +178,6 @@ export function PhotoAnimationShowcase({
                     <img
                       src={item.posterUrl}
                       alt={item.title}
-                      loading="lazy"
                       className="h-full w-full scale-[1.03] object-cover transition duration-300 group-hover:scale-108"
                     />
                   ) : (

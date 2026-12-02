@@ -454,7 +454,7 @@ export const SERVICE_CATALOG: ServiceLandingItem[] = [
     slug: "ozhyvyty-foto",
     serviceId: "photo_animation",
     constructorHref: "/create/photo-animation",
-    previewImage: "/samples/concept_photo.webp",
+    previewImage: "/samples/photo_animation_cover.webp",
     previewIsConcept: true,
     tag: { uk: "Оживлення фото", ru: "Оживление фото" },
     label: { uk: "Оживити фото", ru: "Оживить фото" },

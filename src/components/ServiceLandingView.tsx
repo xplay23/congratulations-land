@@ -15,6 +15,9 @@ import { RenderBlocks } from "@/components/RenderBlocks";
 import { PhotoAnimationShowcase } from "@/components/PhotoAnimationShowcase";
 import { StorybookShowcaseReader } from "@/components/StorybookShowcaseReader";
 import { VideoShowcasePlayer } from "@/components/VideoShowcasePlayer";
+import { NicholasServiceLanding } from "@/components/NicholasServiceLanding";
+import { StorybookServiceLanding } from "@/components/StorybookServiceLanding";
+import { PhotoAnimationServiceLanding } from "@/components/PhotoAnimationServiceLanding";
 import {
   IconDeliverySend,
   IconForAdults,
@@ -182,14 +185,45 @@ export function ServiceLandingView({
   const isUk = lang === "uk";
 
   const svcKey = item.serviceKey !== "custom" ? item.serviceKey : undefined;
-  const rawPhotoAnimations = svcKey === "photo_animation" ? showcases?.photoAnimations : undefined;
-  const photoAnimations =
-    svcKey === "photo_animation"
-      ? rawPhotoAnimations && rawPhotoAnimations.length > 0
-        ? rawPhotoAnimations
-        : FALLBACK_PHOTO_DEMOS
-      : undefined;
-  const hasPhotoDemos = Boolean(photoAnimations?.length);
+
+  if (svcKey === "video" || item.slug === "svyatyj-mykolaj") {
+    return (
+      <NicholasServiceLanding
+        item={item}
+        allServices={allServices}
+        variations={variations}
+        showcases={showcases}
+        relatedItems={relatedItems}
+        articles={articles}
+      />
+    );
+  }
+
+  if (svcKey === "storybook" || item.slug === "kazka") {
+    return (
+      <StorybookServiceLanding
+        item={item}
+        allServices={allServices}
+        showcases={showcases}
+        relatedItems={relatedItems}
+        articles={articles}
+      />
+    );
+  }
+
+  if (svcKey === "photo_animation" || item.slug === "ozhyvyty-foto") {
+    return (
+      <PhotoAnimationServiceLanding
+        item={item}
+        allServices={allServices}
+        showcases={showcases}
+        relatedItems={relatedItems}
+        articles={articles}
+      />
+    );
+  }
+
+  const hasPhotoDemos = false;
   const svcConfig = svcKey ? pricing.services[svcKey] : undefined;
   const isLiveOrderable = Boolean(
     item.ctaOrderUrl &&
@@ -198,37 +232,18 @@ export function ServiceLandingView({
   );
   const priceUah =
     svcKey
-      ? getServicePrice(
-          svcKey,
-          svcKey === "storybook" ? { pageCount: 6 } : undefined
-        )
+      ? getServicePrice(svcKey)
       : item.basePriceUah > 0
         ? item.basePriceUah
         : null;
-  const sbLongPrice = getStorybookPrice(8);
 
-  const heroAmbientVideo =
-    svcKey === "video"
-      ? (showcases?.videos.find((v) => v.lang === lang)?.videoUrl ||
-          (isUk ? "/samples/demo_video_uk.mp4" : "/samples/demo_video_ru.mp4"))
-      : svcKey === "photo_animation"
-        ? (photoAnimations?.[0]?.videoUrl || "/samples/photo-animation/8317785.mp4")
-        : undefined;
-
-  const featuredBook =
-    svcKey === "storybook"
-      ? (showcases?.storybooks.find((b) => b.lang === lang) ?? showcases?.storybooks[0])
-      : undefined;
+  const heroAmbientVideo = undefined;
 
   const sectionClusters = groupServiceSections(item.sections);
 
   const priceDisplay =
     isLiveOrderable && priceUah !== null && priceUah > 0
-      ? svcKey === "storybook"
-        ? isUk
-          ? `від ${priceUah} ₴`
-          : `от ${priceUah} ₴`
-        : `${priceUah} ₴`
+      ? `${priceUah} ₴`
       : null;
 
   return (
@@ -237,76 +252,9 @@ export function ServiceLandingView({
         <Breadcrumbs items={[{ label: item.label }]} />
 
         {/* ================================================================ */}
-        {/* EXPRESSIVE FULL-WIDTH HERO (CINEMA STAGE OR BOOK-DESK STAGE)     */}
+        {/* EXPRESSIVE FULL-WIDTH HERO (CINEMA STAGE)                        */}
         {/* ================================================================ */}
-        {svcKey === "storybook" ? (
-          <section className="relative overflow-hidden rounded-[32px] border border-[var(--color-butter-border)] bg-[var(--color-butter-bg)] px-6 pb-10 pt-10 sm:px-12 sm:pb-12 sm:pt-14">
-            <div className="mx-auto max-w-3xl text-center">
-              <div className="inline-flex flex-wrap items-center justify-center gap-2">
-                {item.badge && (
-                  <span className="rounded-full bg-[var(--color-surface)] px-4 py-1.5 text-xs font-semibold text-[var(--color-butter-ink)] shadow-xs">
-                    {item.badge}
-                  </span>
-                )}
-                {priceDisplay && (
-                  <span className="rounded-full bg-[var(--color-ink)] px-4 py-1.5 text-xs font-bold text-[var(--color-surface)]">
-                    {priceDisplay} · {isUk ? `8 стор. — ${sbLongPrice} ₴` : `8 стр. — ${sbLongPrice} ₴`}
-                  </span>
-                )}
-              </div>
-
-              <h1 className="font-display mt-5 text-3xl font-extrabold leading-[1.08] text-[var(--color-ink)] sm:text-5xl lg:text-[3.25rem]">
-                {item.h1}
-              </h1>
-
-              <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[var(--color-ink-2)] sm:text-lg">
-                {item.intro}
-              </p>
-
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                {isLiveOrderable && item.ctaOrderUrl && (
-                  <Link href={l(item.ctaOrderUrl)} className="btn-primary px-7 py-3.5 text-sm sm:text-base">
-                    {isUk ? "Зібрати казку" : "Собрать сказку"}
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                )}
-                <a href="#demo" className="btn-secondary px-6 py-3.5 text-sm sm:text-base">
-                  {isUk ? "Погортати приклад" : "Полистать пример"}
-                </a>
-              </div>
-              {item.heroFootnote && (
-                <p className="mt-4 text-xs text-[var(--color-butter-ink)]">{item.heroFootnote}</p>
-              )}
-            </div>
-
-            {/* Tactile 3-page fanned book spread across the full width */}
-            <div className="mx-auto mt-10 grid max-w-4xl grid-cols-3 items-end gap-3 sm:gap-5">
-              <figure className="-rotate-2 overflow-hidden rounded-2xl border-2 border-[var(--color-surface)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] transition duration-300 hover:rotate-0">
-                <img
-                  src={featuredBook?.pages[0]?.image || "/samples/storybooks/ru/page_1.jpg"}
-                  alt={isUk ? "Ілюстрована сторінка казки" : "Иллюстрированная страница сказки"}
-                  className="aspect-[4/5] w-full object-cover"
-                />
-              </figure>
-              <figure className="z-10 -translate-y-2 overflow-hidden rounded-2xl border-2 border-[var(--color-surface)] bg-[var(--color-surface)] shadow-[var(--shadow-card-hover)] transition duration-300 hover:-translate-y-3">
-                <img
-                  src={featuredBook?.coverImage || item.coverImageUrl}
-                  alt={item.label}
-                  className="aspect-[4/5] w-full object-cover"
-                />
-              </figure>
-              <figure className="rotate-2 overflow-hidden rounded-2xl border-2 border-[var(--color-surface)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] transition duration-300 hover:rotate-0">
-                <img
-                  src={featuredBook?.pages[1]?.image || "/samples/storybooks/ru/page_2.jpg"}
-                  alt={isUk ? "Розворот іменної казки" : "Разворот именной сказки"}
-                  className="aspect-[4/5] w-full object-cover"
-                />
-              </figure>
-            </div>
-          </section>
-        ) : (
-          /* Full-Bleed Cinema Hero with ambient looping video or full-bleed artwork */
-          <section className="relative flex min-h-[480px] flex-col justify-between overflow-hidden rounded-[32px] border border-[var(--color-rule)] bg-[#1f1814] p-6 shadow-[var(--shadow-card-hover)] sm:min-h-[540px] sm:p-10 lg:min-h-[580px] lg:p-14">
+        <section className="relative flex min-h-[480px] flex-col justify-between overflow-hidden rounded-[32px] border border-[var(--color-rule)] bg-[#1f1814] p-6 shadow-[var(--shadow-card-hover)] sm:min-h-[540px] sm:p-10 lg:min-h-[580px] lg:p-14">
             {/* Full-bleed living video or image layer */}
             {heroAmbientVideo ? (
               <video
@@ -374,32 +322,16 @@ export function ServiceLandingView({
                       href={l(item.ctaOrderUrl)}
                       className="btn-primary px-7 py-3.5 text-sm sm:text-base"
                     >
-                      {svcKey === "video"
-                        ? isUk
-                          ? "Створити відео"
-                          : "Создать видео"
-                        : svcKey === "photo_animation"
-                          ? isUk
-                            ? "Оживити фото"
-                            : "Оживить фото"
-                          : isUk
-                            ? "Створити подарунок"
-                            : "Создать подарок"}
+                      {isUk ? "Створити подарунок" : "Создать подарок"}
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
-                    {(item.showcaseKind !== "none" || hasPhotoDemos) && (
+                    {item.showcaseKind !== "none" && (
                       <a
                         href="#demo"
                         className="inline-flex items-center justify-center gap-2 rounded-full bg-[#fffdf9] px-6 py-3.5 text-sm font-semibold text-[#241d18] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#faf6ee] sm:text-base"
                       >
                         <Play className="h-4 w-4 fill-current text-[var(--color-accent)]" aria-hidden="true" />
-                        {svcKey === "video"
-                          ? isUk
-                            ? "Дивитись зі звуком"
-                            : "Смотреть со звуком"
-                          : isUk
-                            ? "Дивитись приклади"
-                            : "Смотреть примеры"}
+                        {isUk ? "Дивитись приклади" : "Смотреть примеры"}
                       </a>
                     )}
                   </>
@@ -437,7 +369,6 @@ export function ServiceLandingView({
               )}
             </div>
           </section>
-        )}
 
         {/* Airy 3-column Key Highlights Strip (extracted cleanly out of Hero) */}
         {item.features.length > 0 && (
@@ -456,61 +387,6 @@ export function ServiceLandingView({
           </ul>
         )}
       </div>
-
-      {/* Visual Styles & Layouts Section specifically for Storybook */}
-      {svcKey === "storybook" && (
-        <section className="space-y-8">
-          <div className="space-y-2">
-            <h2 className="font-display text-2xl font-extrabold text-[var(--color-ink)] sm:text-3xl">
-              {isUk
-                ? "6 художніх стилів і 2 формати верстки"
-                : "6 художественных стилей и 2 формата вёрстки"}
-            </h2>
-            <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-ink-2)] sm:text-base">
-              {isUk
-                ? "Оберіть настрій книги під вік дитини — від ніжної акварелі до об’ємної 3D-анімації."
-                : "Выберите настроение книги под возраст ребёнка — от нежной акварели до объёмной 3D-анимации."}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {STORYBOOK_STYLES.map((style) => (
-              <figure key={style.src} className="group space-y-2">
-                <div className="overflow-hidden rounded-2xl shadow-xs">
-                  <img
-                    src={style.src}
-                    alt={isUk ? style.uk : style.ru}
-                    loading="lazy"
-                    className="aspect-square w-full object-cover transition duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <figcaption className="text-center text-xs font-semibold text-[var(--color-ink)]">
-                  {isUk ? style.uk : style.ru}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-2">
-            {STORYBOOK_LAYOUTS.map((layout) => (
-              <div key={layout.src} className="tactile-card overflow-hidden p-4 sm:p-5">
-                <img
-                  src={layout.src}
-                  alt={isUk ? layout.ukTitle : layout.ruTitle}
-                  loading="lazy"
-                  className="aspect-[16/10] w-full rounded-2xl border border-[var(--color-rule-2)] object-cover"
-                />
-                <h3 className="font-display mt-4 text-lg font-extrabold text-[var(--color-ink)]">
-                  {isUk ? layout.ukTitle : layout.ruTitle}
-                </h3>
-                <p className="mt-1 text-sm leading-relaxed text-[var(--color-ink-2)]">
-                  {isUk ? layout.ukDesc : layout.ruDesc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* Service Variations Picker (shown when > 1 enabled variations exist) */}
       {variations.length > 1 && item.ctaOrderUrl && (
@@ -583,23 +459,14 @@ export function ServiceLandingView({
       )}
 
       {/* Live Demo Showcase */}
-      {!hasPhotoDemos && item.showcaseKind === "storybook" && (
+      {item.showcaseKind === "storybook" && (
         <section id="demo" className="scroll-mt-24">
           <StorybookShowcaseReader storybooks={showcases?.storybooks} />
         </section>
       )}
-      {!hasPhotoDemos && item.showcaseKind === "video" && (
+      {item.showcaseKind === "video" && (
         <section id="demo" className="scroll-mt-24">
           <VideoShowcasePlayer videos={showcases?.videos} />
-        </section>
-      )}
-
-      {photoAnimations && photoAnimations.length > 0 && (
-        <section id="demo" className="scroll-mt-24 space-y-5">
-          <h2 className="font-display text-2xl font-extrabold text-[var(--color-ink)] sm:text-3xl">
-            {isUk ? "Приклади оживлення фото" : "Примеры оживления фото"}
-          </h2>
-          <PhotoAnimationShowcase items={photoAnimations} />
         </section>
       )}
 

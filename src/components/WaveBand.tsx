@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-type WaveVariant = "sky" | "sage";
+type WaveVariant = "sky" | "butter" | "sage";
 
 /**
  * Hand-cut organic paper-edge wave path (inspired by Pok Pok paper cutouts):
@@ -11,6 +11,12 @@ const TOP_WAVE_PATH =
 
 const BOTTOM_WAVE_PATH =
   "M0,12 C96,17 192,20 294,18 C392,16 488,23 590,25 C698,27 790,23 896,21 C1004,19 1096,26 1198,24 C1292,22 1368,17 1440,14 L1440,0 L0,0 Z";
+
+const VARIANT_CONFIG: Record<WaveVariant, { fillColor: string; bandClass: string }> = {
+  sky: { fillColor: "var(--color-sky-bg)", bandClass: "band-sky" },
+  butter: { fillColor: "var(--color-butter-bg)", bandClass: "band-butter" },
+  sage: { fillColor: "var(--color-sage-bg)", bandClass: "band-sage" },
+};
 
 export function WaveBand({
   id,
@@ -23,8 +29,7 @@ export function WaveBand({
   className?: string;
   children: ReactNode;
 }) {
-  const fillColor = variant === "sky" ? "var(--color-sky-bg)" : "var(--color-sage-bg)";
-  const bandClass = variant === "sky" ? "band-sky" : "band-sage";
+  const { fillColor, bandClass } = VARIANT_CONFIG[variant];
 
   return (
     <section

@@ -43,12 +43,14 @@ A locked design system for the public VideoVitannya storefront. Every ordinary p
 - **Main cream page wallpaper (`body`):** monochrome warm-taupe gift-studio SVG pattern (`#8A7B6A` at `~0.095` opacity) — zero colored elements so long reading stays calm.
 - **Full-bleed organic wave bands (`src/components/WaveBand.tsx`):** `.full-bleed-band::before { inset-inline: -100vw }` combined with `html, body { overflow-x: clip }` (preserves sticky header and causes zero horizontal overflow on Windows). Top and bottom edges use gentle hand-cut SVG paper waves.
   - `.band-sky` — winter stars, snowflakes, gift ribbons, warm golden sparkles.
-  - `.band-sage` — polaroid frames, hearts, gentle motion arcs, sparkles.
-- **Whisper-soft distinct Hero card textures (never icon clutter behind card text):**
+  - `.band-butter` — storybook moons, open books, gentle stars (also `.hero-butter-pattern`, `.split-half-butter`).
+  - `.band-sage` — polaroid frames, hearts, gentle motion arcs, sparkles (also `.hero-sage-pattern`).
+- **Whisper-soft distinct Hero & catalog card textures (never icon clutter behind card text):**
   - `.card-pattern-sky` — fine diagonal twill weave (`0.032` opacity).
   - `.card-pattern-butter` — laid storybook cotton paper horizontal ribs + faint chain lines (`0.028` / `0.018` opacity).
   - `.card-pattern-sage` — fine archival photo-album dot stipple (`0.068` opacity).
-- **Storybook reading page (`.book-page-texture`):** warm cream-butter page with soft left spine shadow, delicate ruled paper lines, and subtle tiny corner sparkles that never interfere with typography.
+  - `.card-pattern-blush` — warm coral-peach tint for upcoming gift formats (`Скоро` / `Готовится`).
+- **Storybook reading page (`.book-page-texture`) & Colophon ribbon (`.colophon-ribbon`):** warm cream-butter page with soft left spine shadow, delicate ruled paper lines, and subtle tiny corner sparkles; `.colophon-ribbon` softly fades metadata strip edges into the band background while hugging dynamic content width.
 - **Final CTA banner (`.cta-banner-pattern`):** warm peach-butter ground with gentle radial glows and festive gift/star line motifs.
 
 ## Typography (Google Fonts via `next/font/google`, full UA/RU Cyrillic)
@@ -59,11 +61,12 @@ A locked design system for the public VideoVitannya storefront. Every ordinary p
 - **Reading measure:** `48–68ch` on paragraphs and articles; display headers use `overflow-wrap: anywhere; min-width: 0`.
 
 ## Signature Components & Patterns
-- **Price Ticket (`src/components/PriceTicket.tsx`):** die-cut notched paper tag (`variant: "sky" | "butter" | "sage"`) with side cutouts, dashed tear line, eyelet dot, slight `-0.8deg` tilt, and high-contrast price (+ optional coral accent on secondary tier numbers). Use for section-level prices instead of rounded pills so prices never visually mimic pill CTA buttons.
+- **Section Index Eyebrow (`src/components/SectionIndexEyebrow.tsx`) & Related Gifts (`src/components/RelatedServicesSection.tsx`):** shared editorial `01 — ...` eyebrow primitive and tactile pastel related-gift cards across service pages.
+- **Price Ticket (`src/components/PriceTicket.tsx`):** die-cut notched paper tag (`variant: "sky" | "butter" | "sage"`, optional `onMedia`, `surfaceClass`, `cutoutBgClass`) with side cutouts, dashed tear line, eyelet dot, slight `-0.8deg` tilt, and high-contrast price (+ optional coral accent on secondary tier numbers). Use for section-level prices instead of rounded pills so prices never visually mimic pill CTA buttons.
 - **Frameless Media:** place videos, book illustrations, art style tiles, and before/after photo pairs directly on the band or paper surface — avoid wrapping media inside extra white cards inside pastel cards. All photo-animation samples (`public/samples/photo-animation/`) are permanently borderless at their native aspect ratios.
 - **Single-Column FAQ (`src/components/FaqSection.tsx` & `FaqBlockView`):** heading + subtitle centered above a single-column accordion across all pages.
 - **Scroll-Aware Sticky Header (`src/components/SiteHeader.tsx`):** transparent (`bg-transparent border-transparent`) at top of page (`scrollY <= 12`), transitioning smoothly to elevated warm-white bar on scroll.
-- **Footer (`src/components/SiteFooter.tsx`):** organic top paper wave, clean 4-column layout, plain copyright line without `"Украина"` / `"Україна"` or redundant taglines.
+- **Footer (`src/components/SiteFooter.tsx`):** organic top paper wave, clean 4-column layout unified for UA/RU, plain copyright line (`© 2026 VideoVitannya...`) on the left, and studio attribution `Made by EXPRESS >> AGENCY` (`#bf286e` bold + `#0657e5`/`#00ba92` chevron + `#29232c` bold) on the right.
 - **Tailwind v4 cascade rule:** keep `.btn-primary`, `.btn-secondary`, and `.tactile-card` strictly inside `@layer components { ... }` so utility classes like `hidden lg:inline-flex` always override them properly.
 
 ## Spacing & Geometry
@@ -83,7 +86,7 @@ A locked design system for the public VideoVitannya storefront. Every ordinary p
 - `prefers-reduced-motion: reduce`: disables transforms/transitions cleanly.
 
 ## CTA Voice
-- **Primary CTA:** solid coral-terracotta pill (`rounded-full`, `bg-[var(--color-accent)]`, `text-[var(--color-accent-ink)]`, `px-6 py-3.5`, `font-semibold`, single line `whitespace-nowrap`) with leading action icon and arrow. Action-oriented, human copy (*«Выбрать подарок»*, *«Создать видео»*, *«Собрать сказку»*, *«Оживить фото»*).
+- **Primary CTA:** solid coral-terracotta pill (`rounded-full`, `bg-[var(--color-accent)]`, `text-[var(--color-accent-ink)]`, `px-6 py-3.5`, `font-semibold`, single line `whitespace-nowrap`) with leading action icon and arrow. Action-oriented, human copy (*«Выбрать подарок»* / *«Обрати подарунок»*, *«Создать видео»* / *«Створити відео»*, *«Создать сказку»* / *«Створити казку»*, *«Оживить фото»* / *«Оживити фото»*).
 - **Secondary CTA:** warm-white pill with soft border (`bg-[var(--color-surface)]`, `border-[var(--color-rule)]`, `text-[var(--color-ink)]`) and a subtle section-colored leading Lucide icon (`ListChecks`, `Info`, `Images`, etc.).
 - **No fabricated claims:** never invent stats, fake customer counts, or fake star ratings. Only honest product facts (preview before payment, EXIF removal & source photo deletion, 30-day storage, Plata by mono, free photo-animation retry).
 

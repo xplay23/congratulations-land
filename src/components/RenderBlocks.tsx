@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  ImagePlay,
+  Info,
   Instagram,
   Minus,
   PlayCircle,
@@ -29,6 +31,16 @@ import { PhotoAnimationShowcase } from "@/components/PhotoAnimationShowcase";
 import { StorybookShowcaseReader } from "@/components/StorybookShowcaseReader";
 import { VideoShowcasePlayer } from "@/components/VideoShowcasePlayer";
 import { ArticleCards } from "@/components/ArticleCards";
+import { PriceTicket } from "@/components/PriceTicket";
+import { SectionIndexEyebrow } from "@/components/SectionIndexEyebrow";
+import {
+  IconDeliverySend,
+  IconLivingPhoto,
+  IconOneTimePay,
+  IconPreviewEye,
+  IconStorybook,
+  IconVideoGift,
+} from "@/components/TactileIcons";
 import { UI_TEXT } from "@/lib/i18n";
 import type {
   CmsBlock,
@@ -535,108 +547,289 @@ function PricingTableBlockView({
       (item.serviceKey !== "custom" || item.basePriceUah > 0)
   );
 
-  return (
-    <div className="space-y-8">
-      <section className="overflow-hidden rounded-[28px] border border-[var(--color-rule)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
-        <div className="hidden grid-cols-[1.6fr_0.8fr_1fr] border-b border-[var(--color-rule-2)] bg-[var(--color-paper)] px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)] md:grid">
-          <span>{isUk ? "Подарунок" : "Подарок"}</span>
-          <span>{isUk ? "Вартість" : "Стоимость"}</span>
-          <span className="text-right">{isUk ? "Дії" : "Действия"}</span>
-        </div>
+  const activeServices: CmsServiceItem[] = [];
+  const upcomingServices: CmsServiceItem[] = [];
 
-        <div className="divide-y divide-[var(--color-rule-2)]">
-          {pricedServices.map((item) => {
-            const svcKey =
-              item.serviceKey !== "custom" ? item.serviceKey : undefined;
-            const svc = svcKey ? pricing.services[svcKey] : undefined;
-            const isOrderable = Boolean(
-              item.ctaOrderUrl &&
-                item.status === "active" &&
-                (svc ? svc.enabled && !svc.comingSoon : true)
-            );
+  for (const item of pricedServices) {
+    const svcKey = item.serviceKey !== "custom" ? item.serviceKey : undefined;
+    const svc = svcKey ? pricing.services[svcKey] : undefined;
+    const isOrderable = Boolean(
+      item.ctaOrderUrl &&
+        item.status === "active" &&
+        (svc ? svc.enabled && !svc.comingSoon : true)
+    );
+    if (isOrderable) activeServices.push(item);
+    else upcomingServices.push(item);
+  }
+
+  const getCardStyle = (item: CmsServiceItem) => {
+    if (item.serviceKey === "video" || item.slug === "svyatyj-mykolaj") {
+      return {
+        cardClass: "card-pattern-sky border-[var(--color-sky-border)]",
+        inkClass: "text-[var(--color-sky-ink)]",
+        ticketVariant: "sky" as const,
+        cutoutBg: "bg-[var(--color-sky-bg)]",
+        icon: <IconVideoGift className="h-11 w-11 shrink-0" />,
+        ctaIcon: <Video className="h-4 w-4" aria-hidden="true" />,
+        ctaLabel: isUk ? "Створити відео" : "Создать видео",
+        facts: isUk
+          ? ["~49 сек · HD 720p · UA / RU", "Прев’ю зі звуком до оплати", "Зберігання 30 днів і Telegram"]
+          : ["~49 сек · HD 720p · RU / UA", "Превью со звуком до оплаты", "Хранение 30 дней и Telegram"],
+      };
+    }
+    if (item.serviceKey === "storybook" || item.slug === "kazka") {
+      return {
+        cardClass: "card-pattern-butter border-[var(--color-butter-border)]",
+        inkClass: "text-[var(--color-butter-ink)]",
+        ticketVariant: "butter" as const,
+        cutoutBg: "bg-[var(--color-butter-bg)]",
+        icon: <IconStorybook className="h-11 w-11 shrink-0" />,
+        ctaIcon: <BookOpen className="h-4 w-4" aria-hidden="true" />,
+        ctaLabel: isUk ? "Створити казку" : "Создать сказку",
+        facts: isUk
+          ? ["6 художніх стилів і 2 формати верстки", "Безкоштовне прев’ю тексту й 2 сторінок", "Холд Plata by mono · друкований PDF"]
+          : ["6 художественных стилей и 2 формата вёрстки", "Бесплатное превью текста и 2 страниц", "Холд Plata by mono · печатный PDF"],
+      };
+    }
+    return {
+      cardClass: "card-pattern-sage border-[var(--color-sage-border)]",
+      inkClass: "text-[var(--color-sage-ink)]",
+      ticketVariant: "sage" as const,
+      cutoutBg: "bg-[var(--color-sage-bg)]",
+      icon: <IconLivingPhoto className="h-11 w-11 shrink-0" />,
+      ctaIcon: <ImagePlay className="h-4 w-4" aria-hidden="true" />,
+      ctaLabel: isUk ? "Оживити фото" : "Оживить фото",
+      facts: isUk
+        ? ["Full HD 1080p без водяних знаків", "Безкоштовний повтор до оплати", "Скасування холду в один клік"]
+        : ["Full HD 1080p без водяных знаков", "Бесплатный повтор до оплаты", "Отмена холда в один клик"],
+    };
+  };
+
+  const includedIcons = [
+    <IconPreviewEye key="eye" className="h-11 w-11 shrink-0" />,
+    <IconDeliverySend key="send" className="h-11 w-11 shrink-0" />,
+    <IconOneTimePay key="pay" className="h-11 w-11 shrink-0" />,
+  ];
+
+  return (
+    <div className="space-y-14 sm:space-y-16">
+      {/* Active Services — 3 Tactile Pastel Pricing Cards */}
+      {activeServices.length > 0 && (
+        <section className="grid gap-6 lg:grid-cols-3">
+          {activeServices.map((item) => {
+            const svcKey = item.serviceKey !== "custom" ? item.serviceKey : undefined;
             const priceUah = svcKey
               ? getServicePrice(
                   svcKey,
                   svcKey === "storybook" ? { pageCount: 6 } : undefined
                 )
               : item.basePriceUah;
+            const style = getCardStyle(item);
+            const isStorybook = svcKey === "storybook";
 
             return (
-              <div
+              <article
                 key={item.slug}
-                className="grid gap-4 px-6 py-5 md:grid-cols-[1.6fr_0.8fr_1fr] md:items-center"
+                className={`flex flex-col justify-between gap-6 rounded-[30px] border p-6 shadow-[var(--shadow-card)] transition duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)] ${style.cardClass}`}
               >
-                <div className="space-y-1">
+                <div className="space-y-5">
+                  <div className="flex items-center gap-3">
+                    {style.icon}
+                    <Link
+                      href={l(`/${item.slug}`)}
+                      className="font-display text-xl font-extrabold leading-snug text-[var(--color-ink)] transition hover:text-[var(--color-accent)] sm:text-2xl"
+                    >
+                      {item.label}
+                    </Link>
+                  </div>
+
                   <Link
                     href={l(`/${item.slug}`)}
-                    className="font-display text-lg font-extrabold text-[var(--color-ink)] transition hover:text-[var(--color-accent)]"
+                    className="block overflow-hidden rounded-2xl bg-[var(--color-surface)] shadow-xs"
                   >
-                    {item.title}
+                    <img
+                      src={item.coverImageUrl}
+                      alt={item.label}
+                      className="aspect-[16/10] w-full object-cover transition duration-300 hover:scale-[1.03]"
+                    />
                   </Link>
+
+                  <div className="flex justify-start pt-0.5">
+                    <PriceTicket
+                      variant={style.ticketVariant}
+                      surfaceClass="bg-[var(--color-surface)]"
+                      cutoutBgClass={style.cutoutBg}
+                      price={
+                        isStorybook
+                          ? isUk
+                            ? `від ${sbBasePrice} ₴`
+                            : `от ${sbBasePrice} ₴`
+                          : `${priceUah} ₴`
+                      }
+                      details={
+                        isStorybook ? (
+                          <>
+                            <div>
+                              {isUk ? "4–6 стор. — " : "4–6 стр. — "}
+                              <strong className="font-extrabold text-[var(--color-accent)]">
+                                {sbBasePrice} ₴
+                              </strong>
+                            </div>
+                            <div>
+                              {isUk ? "8 стор. — " : "8 стр. — "}
+                              <strong className="font-extrabold text-[var(--color-accent)]">
+                                {sbLongPrice} ₴
+                              </strong>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="font-semibold text-[var(--color-ink)]">
+                              {isUk ? "Разова оплата" : "Разовая оплата"}
+                            </div>
+                            <div>{isUk ? "без підписок" : "без подписок"}</div>
+                          </>
+                        )
+                      }
+                    />
+                  </div>
+
                   <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">
-                    {svcKey === "storybook"
-                      ? isUk
-                        ? `4–6 сторінок — ${sbBasePrice} ₴ · 8 сторінок — ${sbLongPrice} ₴`
-                        : `4–6 страниц — ${sbBasePrice} ₴ · 8 страниц — ${sbLongPrice} ₴`
-                      : item.shortDescription}
+                    {item.shortDescription}
                   </p>
+
+                  <ul className="space-y-2 border-t border-[var(--color-ink)]/10 pt-4 text-xs font-semibold text-[var(--color-ink)]">
+                    {style.facts.map((fact) => (
+                      <li key={fact} className="flex items-start gap-2">
+                        <CheckCircle2
+                          className={`mt-0.5 h-4 w-4 shrink-0 ${style.inkClass}`}
+                          aria-hidden="true"
+                        />
+                        <span>{fact}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
-                <div className="font-display text-2xl font-extrabold text-[var(--color-ink)]">
-                  {!isOrderable ? null : svcKey === "storybook"
-                    ? isUk
-                      ? `від ${sbBasePrice} ₴`
-                      : `от ${sbBasePrice} ₴`
-                    : `${priceUah} ₴`}
-                </div>
-
-                <div className="flex flex-wrap gap-2 md:justify-end">
+                <div className="flex flex-wrap gap-2.5 pt-1">
                   <Link
                     href={l(`/${item.slug}`)}
-                    className="btn-secondary px-4 py-2.5 text-xs"
+                    className="btn-secondary flex-1 px-4 py-3 text-xs"
                   >
+                    <Info className={`h-3.5 w-3.5 ${style.inkClass}`} aria-hidden="true" />
                     {isUk ? "Детальніше" : "Подробнее"}
                   </Link>
-                  {isOrderable && item.ctaOrderUrl ? (
+                  {item.ctaOrderUrl && (
                     <Link
                       href={l(item.ctaOrderUrl)}
-                      className="btn-primary px-4 py-2.5 text-xs"
+                      className="btn-primary flex-1 px-4 py-3 text-xs"
                     >
-                      {isUk ? "Замовити" : "Заказать"}
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      {style.ctaIcon}
+                      {style.ctaLabel}
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-paper-2)] px-3.5 py-2.5 text-xs font-medium text-[var(--color-muted)]">
-                      <Clock className="h-3.5 w-3.5" />
-                      {isUk ? "Скоро запуск" : "Скоро запуск"}
-                    </span>
                   )}
                 </div>
-              </div>
+              </article>
             );
           })}
-        </div>
-      </section>
+        </section>
+      )}
 
+      {/* Upcoming Formats — Warm Blush Tactile Cards */}
+      {upcomingServices.length > 0 && (
+        <section className="space-y-6">
+          <div className="space-y-2">
+            <SectionIndexEyebrow
+              number="02"
+              label={isUk ? "Готуються до запуску" : "Готовятся к запуску"}
+              accentClass="text-[var(--color-accent)]"
+            />
+            <h2 className="font-display text-2xl font-extrabold text-[var(--color-ink)] sm:text-3xl">
+              {isUk ? "Майбутні формати подарунків" : "Будущие форматы подарков"}
+            </h2>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            {upcomingServices.map((item) => (
+              <article
+                key={item.slug}
+                className="card-pattern-blush flex flex-col justify-between gap-5 rounded-[28px] border border-[oklch(88.2%_0.036_34)] p-5 shadow-xs sm:flex-row sm:items-center sm:p-6"
+              >
+                <div className="flex items-center gap-4">
+                  <img
+                    src={item.coverImageUrl}
+                    alt={item.label}
+                    className="h-20 w-24 shrink-0 rounded-2xl object-cover shadow-xs"
+                  />
+                  <div className="space-y-1">
+                    <Link
+                      href={l(`/${item.slug}`)}
+                      className="font-display block text-lg font-extrabold text-[var(--color-ink)] transition hover:text-[var(--color-accent)]"
+                    >
+                      {item.title}
+                    </Link>
+                    <p className="text-xs leading-relaxed text-[var(--color-ink-2)] sm:text-sm">
+                      {item.shortDescription}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-stretch">
+                  <span className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[oklch(86%_0.048_32)] bg-[var(--color-accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--color-accent)]">
+                    <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {isUk ? "Скоро запуск" : "Скоро запуск"}
+                  </span>
+                  <Link
+                    href={l(`/${item.slug}`)}
+                    className="btn-secondary px-4 py-2 text-xs"
+                  >
+                    <Info className="h-3.5 w-3.5 text-[var(--color-accent)]" aria-hidden="true" />
+                    {isUk ? "Детальніше" : "Подробнее"}
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* What's Included — 3 Tactile Guarantee Cards */}
       {block.includedBullets.length > 0 && (
-        <section className="tactile-card space-y-4 p-6 sm:p-8">
-          <div className="space-y-1">
-            <h2 className="font-display text-2xl font-extrabold text-[var(--color-ink)]">
+        <section className="space-y-6">
+          <div className="space-y-1.5">
+            <SectionIndexEyebrow
+              number="03"
+              label={isUk ? "Гарантії та умови" : "Гарантии и условия"}
+              accentClass="text-[var(--color-sage-ink)]"
+            />
+            <h2 className="font-display text-2xl font-extrabold text-[var(--color-ink)] sm:text-3xl">
               {block.includedHeading ||
                 (isUk ? "Що входить у ціну" : "Что входит в цену")}
             </h2>
             {block.includedSubtitle && (
-              <p className="text-sm text-[var(--color-ink-2)]">{block.includedSubtitle}</p>
+              <p className="text-sm text-[var(--color-ink-2)] sm:text-base">
+                {block.includedSubtitle}
+              </p>
             )}
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {block.includedBullets.map((bullet) => (
+
+          <div className="grid gap-4 md:grid-cols-3">
+            {block.includedBullets.map((bullet, idx) => (
               <div
                 key={bullet}
-                className="flex items-center gap-2.5 rounded-2xl border border-[var(--color-rule-2)] bg-[var(--color-paper)] px-4 py-3 text-xs font-medium text-[var(--color-ink)]"
+                className="tactile-card flex items-center gap-4 p-5"
               >
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-sage-ink)]" />
-                <span>{bullet}</span>
+                {includedIcons[idx % includedIcons.length]}
+                <div className="min-w-0 space-y-1">
+                  <div className="text-sm font-bold leading-snug text-[var(--color-ink)]">
+                    {bullet}
+                  </div>
+                  <div className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-sage-ink)]">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {isUk ? "Включено у кожне замовлення" : "Включено в каждый заказ"}
+                  </div>
+                </div>
               </div>
             ))}
           </div>
