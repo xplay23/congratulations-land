@@ -12,6 +12,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const order = await ownedPhotoOrder((await params).id, email);
     const index = Number(req.nextUrl.searchParams.get("version"));
     const full = req.nextUrl.searchParams.get("full") === "1";
+    const inline = req.nextUrl.searchParams.get("inline") === "1";
     if (!order || order.purged || !order.ready.includes(index)) return new Response(null, { status: 404 });
     if (full ? order.state !== "paid" || order.selected !== index || Date.now() >= (order.retention ?? 0)
              : !["preview", "queued", "rendering", "submitting", "capturing"].includes(order.state)) {
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const file = assetPath(order, index, full);
     const { size } = await stat(file);
     const headers = new Headers({ "Content-Type": "video/mp4", "Cache-Control": "private, no-store", "Accept-Ranges": "bytes" });
-    if (full) headers.set("Content-Disposition", 'attachment; filename="videovitannya.mp4"');
+    if (full && !inline) headers.set("Content-Disposition", 'attachment; filename="videovitannya.mp4"');
     const range = req.headers.get("range");
     if (!range) {
       headers.set("Content-Length", String(size));

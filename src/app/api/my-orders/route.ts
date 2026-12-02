@@ -4,6 +4,25 @@ import { clearVerifiedEmailCookie, getVerifiedEmailFromCookie } from "@/lib/sess
 import { listPhotoOrdersForCustomer } from "@/lib/photo-animation/orders";
 import type { StorybookResult } from "@/lib/types";
 
+function extractOrderChildName(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const obj = payload as Record<string, unknown>;
+  if (typeof obj.childName === "string" && obj.childName.trim()) {
+    return obj.childName.trim();
+  }
+  const nested = obj.fields;
+  if (nested && typeof nested === "object") {
+    const rec = nested as Record<string, unknown>;
+    if (typeof rec.childName === "string" && rec.childName.trim()) {
+      return rec.childName.trim();
+    }
+    if (typeof rec.name === "string" && rec.name.trim()) {
+      return rec.name.trim();
+    }
+  }
+  return null;
+}
+
 export async function GET() {
   await cleanupExpiredOrders();
   const email = await getVerifiedEmailFromCookie();
@@ -30,6 +49,7 @@ export async function GET() {
       lang: o.lang,
       status: o.status,
       title,
+      childName: extractOrderChildName(o.payload),
       priceKopiykas: o.priceKopiykas,
       createdAt: o.createdAt,
       expiresAt: o.expiresAt,

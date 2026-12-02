@@ -4,7 +4,7 @@
 
 ## Общая задача
 
-Полностью обновить публичный фронт VideoVitannya в едином тёплом тактильном стиле ([DESIGN.md](../DESIGN.md)). Главная, три ключевые страницы услуг, цены, блог, служебные страницы, шапка и футер уже обновлены и приведены к единым двуязычным компонентам для **UA (`/`) и RU (`/ru`)**. Следующий этап в новом чате — перевести в новую дизайн-систему **формы заказа (`/create/*`)**, **страницы заказов и кабинет (`/orders/[id]`, `/photo-orders/[id]`, `/my-orders`)** и проверить оставшиеся страницы (будущие услуги, юридические экраны и возврат управления главной в Payload `HomeTemplate`). Юридические тексты и проверка коммерческого запуска идут параллельным треком ([LEGAL_HANDOFF.md](LEGAL_HANDOFF.md)).
+Полностью обновить публичный фронт VideoVitannya в едином тёплом тактильном стиле ([DESIGN.md](../DESIGN.md)). **Все публичные экраны сайта (UA `/` и RU `/ru`) полностью переведены на новую дизайн-систему**: главная, все страницы услуг (3 активные + 4 будущих формата), цены, блог, инфостраницы, шапка, футер, все 3 формы заказа (`/create/*`), страницы заказов и личный кабинет (`/orders/[id]`, `/photo-orders/[id]`, `/my-orders`), а также брендированная страница 404. Старые тёмно-фиолетовые экраны и неиспользуемые legacy-компоненты (`HomePageClient.tsx`, `VisualOptionCards.tsx`) полностью удалены. Следующий шаг — подключить управление текстами, FAQ, стилями и промо-блоками главной через Payload `HomeTemplate` (Вариант А, без миграций БД). Юридические тексты и проверка коммерческого запуска идут параллельным треком ([LEGAL_HANDOFF.md](LEGAL_HANDOFF.md)).
 
 ## Что уже сделано и согласовано (UA + RU)
 
@@ -31,19 +31,24 @@
    - `/blog` и `/ru/blog` (индекс, хабы, статьи — [BlogViews.tsx](../src/components/BlogViews.tsx), [ArticleCards.tsx](../src/components/ArticleCards.tsx)), а также `/pro-nas` и `/kontakty`.
    - Единая адаптивная шапка [SiteHeader.tsx](../src/components/SiteHeader.tsx) и единый футер [SiteFooter.tsx](../src/components/SiteFooter.tsx) (волна сверху, 4 колонки, полный копирайт на UA/RU и атрибуция студии `Made by EXPRESS >> AGENCY` справа от копирайта 1 в 1 по стилю `chateri.com`), светлый виджет ИИ-помощника ([AiAssistantDrawer.tsx](../src/components/AiAssistantDrawer.tsx)).
 
-## Следующий шаг (новый чат — Формы заказа и оставшиеся страницы)
+5. **Формы заказа, страницы заказов, кабинет и 404 (UA + RU):**
+   - **Общие тактильные примитивы форм ([FormTactileVisuals.tsx](../src/components/FormTactileVisuals.tsx)):** лаконичные бейджи пола (`♂` / `♀`, `GenderIconBadge`), цветные мини-иллюстрации похвал (`TactilePraiseVisual`), режимов движения фото (`TactileMotionVisual`), настроений/миров/сюжетов (`TactileStorybookVisual`), типов спутников, видов питомцев, членов семьи и игрушек (`TactileCompanionTypeVisual`, `TactilePetSpeciesVisual`, `TactileFamilyRelationVisual`, `TactileToyPresetVisual`), живой интерактивный портрет героя (`StorybookHeroPreview`), индикатор возраста (`TactileAgeVisual`), зона загрузки (`TactilePhotoUploadVisual`), прогресс-бар (`WizardProgress`) и светлый лайтбокс (`TactileLightbox`).
+   - **Форма видео от Святого Николая (`/create/video`, `/ru/create/video` — [DynamicVideoForm.tsx](../src/components/DynamicVideoForm.tsx), [page.tsx](../src/app/(site)/create/video/page.tsx)):** открытый 3-шаговый мастер (динамическая группировка `VideoTemplates.formFields` из Payload без изменения схемы БД): Шаг 1 — текстовый выбор языка, `♂`/`♀`, имя + звательная форма, возраст; Шаг 2 — 6 цветных карточек похвалы + живой текст реплики; Шаг 3 — интерактивный макет «Книги добрых дел» с drag-and-drop загрузкой, согласием и CTA без цены («Создать бесплатное превью →»).
+   - **Форма именной сказки PDF (`/create/storybook`, `/ru/create/storybook` — [page.tsx](../src/app/(site)/create/storybook/page.tsx)):** открытый 4+2-шаговый мастер в палитре Warm Butter: Шаг 1 — ребёнок; Шаг 2 — 2 вкладки («По фото ребёнка» или «Собрать без фото» с живым `StorybookHeroPreview` с крупной радужкой и сменой волос/глаз/очков); Шаг 3 — вёрстка + 6 стилей из `StorybookStyles` со светлым лайтбоксом (без зума на ховере); Шаг 4 — цветные карточки настроения/миров/сюжетов + объёмы + вилка («Добавить спутника и детали» / «Создать бесплатное превью →»); Шаги 5–6 — спутник с цветными иконками питомцев/родных и игрушки с тёплой кнопкой «Пропустить шаг».
+   - **Форма оживления фото (`/create/photo-animation`, `/ru/create/photo-animation` — [PhotoAnimationOrder.tsx](../src/components/PhotoAnimationOrder.tsx)):** 2-шаговый мастер в палитре Soft Sage (загрузка фото + 4 цветные карточки движения → сводка + Email OTP + `PriceTicket` + холд Plata by mono).
+   - **Страницы заказов и личный кабинет:**
+     - `/orders/[id]` ([page.tsx](../src/app/(site)/orders/[id]/page.tsx)) — светлые состояния генерации, превью/редактирования текста сказки/оплаты с `PriceTicket`, оплаченного HD-видео/PDF с контрастной небесно-голубой кнопкой Telegram и полноширинными нижними блоками совета/реплик, а также recovery-экрана;
+     - `/photo-orders/[id]` ([PhotoAnimationOrder.tsx](../src/components/PhotoAnimationOrder.tsx), inline-стриминг `?inline=1` в [asset/route.ts](../src/app/api/photo-animation/[id]/asset/route.ts)) — состояния генерации, холда, сравнения вариантов с пастельной кнопкой бесплатного повтора, готового 1080p-видео и Telegram;
+     - `/my-orders` ([page.tsx](../src/app/(site)/my-orders/page.tsx), `childName` в [my-orders/route.ts](../src/app/api/my-orders/route.ts)) — открытый Email OTP-вход и светлый список заказов с фильтрами, тактильными иконками продуктов и именем ребёнка.
+   - **Страница 404 ([not-found.tsx](../src/app/(site)/not-found.tsx)):** двуязычная страница в стиле `DESIGN.md` с иллюстрацией книги-компаса и быстрыми карточками трёх подарков.
 
-1. **Формы заказа (UA + RU) — приоритет:**
-   - `/create/video` (и `/ru/create/video`) — [DynamicVideoForm.tsx](../src/components/DynamicVideoForm.tsx) (форма видео от Святого Николая, шаги, макет Книги добрых дел, загрузка фото, экран генерации и ошибок).
-   - `/create/storybook` (и `/ru/create/storybook`) — 3+2 шага создания сказки, выбор стиля/вёрстки, шаги спутника/предмета с «Пропустить шаг», загрузка фото, экраны прогресса/ошибок.
-   - `/create/photo-animation` (и `/ru/create/photo-animation`) — загрузка фото, выбор/описание движения, подтверждение холда и генерация.
-2. **Страницы заказов и личный кабинет (UA + RU):**
-   - `/orders/[id]` — просмотр превью (видео/сказка), редактирование текста сказки, оплата/холд Plata by mono, догенерация, recovery-экран при сбое (`/resume`, `/cancel-payment`), готовый HD MP4 / PDF и отправка в Telegram.
-   - `/photo-orders/[id]` — сравнение превью оживления фото, бесплатный повтор, выбор финального ролика, списание холда, скачивание 1080p и Telegram.
-   - `/my-orders` — вход по Email (6-значный OTP + magic link) и список заказов пользователя.
-3. **Оставшиеся страницы и возврат управления в Payload:**
-   - Проверить страницы будущих услуг (`/pisnya-na-zamovlennya`, `/den-narodzhennya`, `/novyj-rik`, `/multfilm-pro-dytynu`) и юридические экраны (`/oferta`, `/konfidentsiynist` — финальные тексты в [LEGAL_HANDOFF.md](LEGAL_HANDOFF.md)).
-   - После согласования всех публичных экранов вернуть редакторам управление главной страницей через Payload `HomeTemplate` (сейчас [src/app/(site)/page.tsx](../src/app/(site)/page.tsx) рендерит `<HomeRedesign />` напрямую для обеих локалей).
+## Следующий шаг (управление главной из Payload и выкатка)
+
+1. **Возврат управления главной страницей в Payload `HomeTemplate` (Вариант А, без миграций БД):**
+   - Подключить `getCmsHomeTemplate(locale)` и `StorybookStyles` в [src/app/(site)/page.tsx](../src/app/(site)/page.tsx) и [HomeRedesign.tsx](../src/components/HomeRedesign.tsx), сохранив новый визуальный дизайн 1 в 1, но сделав редактируемыми из админки Hero, шаги, приватность, FAQ, финальный CTA, плитки стилей сказок и произвольные промо-блоки (`RenderBlocks`).
+2. **Юридический трек и выкатка на production:**
+   - Финальные тексты оферты, политики и контактов ведутся по [LEGAL_HANDOFF.md](LEGAL_HANDOFF.md).
+   - Перед деплоем на production синхронизировать локальные правки в PostgreSQL (`services.fallback_image_url`, переводы `uk`-локали `ozhyvyty-foto` и обновлённый `HomeTemplate`).
 
 ## Локальная проверка и технические заметки
 

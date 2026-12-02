@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as LucideIcons from "lucide-react";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Ban,
-  BookOpen,
+  Camera,
   Check,
+  ChevronDown,
   Glasses,
   Loader2,
+  Palette,
   PawPrint,
   Pencil,
   ShieldAlert,
@@ -25,13 +29,21 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
 import { usePricing } from "@/components/PricingContext";
+import { IconPrivacyShield, IconStorybook } from "@/components/TactileIcons";
 import {
-  AgeBadgeVisual,
-  GenderAvatar,
-  ImageLightbox,
-  LanguageGlyph,
-  type LightboxItem,
-} from "@/components/VisualOptionCards";
+  GenderIconBadge,
+  StorybookHeroPreview,
+  TactileAgeVisual,
+  TactileCompanionTypeVisual,
+  TactileFamilyRelationVisual,
+  TactileLightbox,
+  TactilePetSpeciesVisual,
+  TactilePhotoUploadVisual,
+  TactileStorybookVisual,
+  TactileToyPresetVisual,
+  WizardProgress,
+  type TactileLightboxItem,
+} from "@/components/FormTactileVisuals";
 import {
   buildStaticStorybookPublicConfig,
   normalizeStorybookIconName,
@@ -48,35 +60,35 @@ import type {
   StoryTone,
 } from "@/lib/types";
 
-function renderDynamicIcon(iconName: string | undefined, fallback = "Sparkles") {
+function renderDynamicIcon(
+  iconName: string | undefined,
+  fallback = "Sparkles",
+  active = false,
+  slug?: string,
+  sizeClass = "h-11 w-11"
+) {
   const normalized = normalizeStorybookIconName(iconName, fallback);
+  const tactile = TactileStorybookVisual({
+    icon: normalized,
+    slug,
+    className: sizeClass,
+  });
+  if (tactile) return tactile;
+
   const IconComp = (
     LucideIcons as unknown as Record<string, React.ComponentType<{ className?: string }>>
   )[normalized];
-  if (IconComp) {
-    return <IconComp className="h-5 w-5 text-amber-300 shrink-0" />;
-  }
-  return <Sparkles className="h-5 w-5 text-amber-300 shrink-0" />;
-}
-
-function SectionHeading({
-  title,
-  badge,
-}: {
-  title: string;
-  badge?: string;
-}) {
+  const Comp = IconComp || Sparkles;
   return (
-    <div className="mb-3.5 flex items-center justify-between gap-2 border-l-2 border-amber-400 pl-3">
-      <h3 className="text-sm font-bold tracking-wide text-amber-100 sm:text-base">
-        {title}
-      </h3>
-      {badge && (
-        <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs font-medium text-slate-300">
-          {badge}
-        </span>
-      )}
-    </div>
+    <span
+      className={`inline-flex ${sizeClass} shrink-0 items-center justify-center rounded-[14px] transition ${
+        active
+          ? "bg-[var(--color-butter-ink)] text-[var(--color-surface)]"
+          : "bg-[var(--color-butter-bg)] text-[var(--color-butter-ink)]"
+      }`}
+    >
+      <Comp className="h-5 w-5" />
+    </span>
   );
 }
 
@@ -90,10 +102,12 @@ export default function CreateStorybookPage() {
   const initialConfig = useMemo(() => buildStaticStorybookPublicConfig(), []);
   const [sbConfig, setSbConfig] = useState<StorybookPublicConfig>(initialConfig);
 
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  // 4 core steps + 2 optional enrichment steps (5: companion, 6: toy & dedication)
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingChild, setUploadingChild] = useState(false);
   const [uploadingCompanion, setUploadingCompanion] = useState(false);
+  const [dragChild, setDragChild] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<
     | "gender"
@@ -107,18 +121,24 @@ export default function CreateStorybookPage() {
     | "customPlot"
     | null
   >(null);
-  const [lightbox, setLightbox] = useState<LightboxItem | null>(null);
+  const [lightbox, setLightbox] = useState<TactileLightboxItem | null>(null);
+  const childFileRef = useRef<HTMLInputElement | null>(null);
+  const companionFileRef = useRef<HTMLInputElement | null>(null);
 
-  // Step 1 (gender unselected by default and required!)
+  // Step 1: Recipient
   const [bookLang, setBookLang] = useState<Lang>(lang);
   const [childName, setChildName] = useState("");
   const [childNameVocative, setChildNameVocative] = useState("");
+  const [showVocative, setShowVocative] = useState(false);
   const [gender, setGender] = useState<ChildGender | null>(null);
   const [ageGroup, setAgeGroup] = useState<AgeGroup>(
     initialConfig.ageGroups.find((a) => a.isDefault)?.code ||
       initialConfig.ageGroups[0]?.code ||
       "6-8"
   );
+
+  // Step 2: Hero Appearance (either Photo OR Interactive Manual Builder)
+  const [appearanceMode, setAppearanceMode] = useState<"photo" | "manual">("photo");
   const [photoUploadId, setPhotoUploadId] = useState<string | undefined>();
   const [photoName, setPhotoName] = useState<string>("");
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
@@ -127,7 +147,7 @@ export default function CreateStorybookPage() {
   const [eyeColor, setEyeColor] = useState("");
   const [hasGlasses, setHasGlasses] = useState(false);
 
-  // Step 2 (both preselected!)
+  // Step 3: Layout & Art Style
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(
     initialConfig.layouts.find((lm) => lm.isDefault)?.code || "classic"
   );
@@ -137,7 +157,7 @@ export default function CreateStorybookPage() {
       "watercolor"
   );
 
-  // Step 3 (card selection + custom only when chosen)
+  // Step 4: Story & Volume
   const [presetIdx, setPresetIdx] = useState(0);
   const [tone, setTone] = useState<StoryTone>(
     initialConfig.presets[0]?.toneSlug || initialConfig.tones[0]?.slug || "magical"
@@ -151,12 +171,8 @@ export default function CreateStorybookPage() {
   );
   const [customPlot, setCustomPlot] = useState<string>("");
   const [pageCount, setPageCount] = useState<number>(initialConfig.defaultPageCount || 6);
-  useEffect(() => {
-    setAssistantContext({ path: "/create/storybook", step, pages: pageCount });
-    return () => setAssistantContext(null);
-  }, [step, pageCount, setAssistantContext]);
 
-  // Step 4 (optional)
+  // Step 5 (optional): Companion
   const [companionType, setCompanionType] = useState<CompanionType>("none");
   const [petSpeciesChoice, setPetSpeciesChoice] = useState<string>("");
   const [customPetSpecies, setCustomPetSpecies] = useState<string>("");
@@ -170,10 +186,15 @@ export default function CreateStorybookPage() {
   const [companionPreviewUrl, setCompanionPreviewUrl] = useState<string | null>(null);
   const [companionConsent, setCompanionConsent] = useState(false);
 
-  // Step 5 (optional)
+  // Step 6 (optional): Toy & Dedication
   const [toyChoice, setToyChoice] = useState<"none" | "preset" | "custom">("none");
   const [favoriteToy, setFavoriteToy] = useState("");
   const [dedication, setDedication] = useState("");
+
+  useEffect(() => {
+    setAssistantContext({ path: "/create/storybook", step, pages: pageCount });
+    return () => setAssistantContext(null);
+  }, [step, pageCount, setAssistantContext]);
 
   useEffect(() => {
     let active = true;
@@ -251,6 +272,13 @@ export default function CreateStorybookPage() {
     };
   }, []);
 
+  const selectedHairSwatch = sbConfig.hairSwatches.find(
+    (s) => (s.promptEn && s.promptEn === hairColor) || s.label[lang] === hairColor
+  );
+  const selectedEyeSwatch = sbConfig.eyeSwatches.find(
+    (s) => (s.promptEn && s.promptEn === eyeColor) || s.label[lang] === eyeColor
+  );
+
   const resolvedSetting =
     settingChoice === "custom"
       ? customSetting.trim()
@@ -282,6 +310,13 @@ export default function CreateStorybookPage() {
     setLang(next, { replaceUrlOnly: true });
   };
 
+  const goStep = (next: 1 | 2 | 3 | 4 | 5 | 6) => {
+    setError(null);
+    setErrorField(null);
+    setStep(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handlePhotoUpload = async (
     file: File | undefined,
     purpose: "child" | "companion"
@@ -308,6 +343,7 @@ export default function CreateStorybookPage() {
         setPhotoUploadId(data.uploadId);
         setPhotoName(file.name);
         setPhotoPreviewUrl(localUrl);
+        setAppearanceMode("photo");
       } else {
         setCompanionPhotoUploadId(data.uploadId);
         setCompanionPhotoName(file.name);
@@ -331,6 +367,7 @@ export default function CreateStorybookPage() {
     setPhotoName("");
     setPhotoPreviewUrl(null);
     setParentalConsent(false);
+    if (childFileRef.current) childFileRef.current.value = "";
   };
 
   const clearCompanionPhoto = () => {
@@ -343,6 +380,7 @@ export default function CreateStorybookPage() {
     setCompanionPhotoName("");
     setCompanionPreviewUrl(null);
     setCompanionConsent(false);
+    if (companionFileRef.current) companionFileRef.current.value = "";
     if (errorField === "companionConsent") {
       setErrorField(null);
       setError(null);
@@ -363,15 +401,23 @@ export default function CreateStorybookPage() {
     }
     if (childName.trim().length < 2) {
       setErrorField("childName");
-      setError(isUk ? "Введіть ім'я дитини (від 2 літер)." : "Введите имя ребёнка (от 2 букв).");
+      setError(
+        isUk ? "Введіть ім'я дитини (від 2 літер)." : "Введите имя ребёнка (от 2 букв)."
+      );
       return false;
     }
-    if (photoUploadId && !parentalConsent) {
+    return true;
+  };
+
+  const validateStep2 = (): boolean => {
+    setError(null);
+    setErrorField(null);
+    if (appearanceMode === "photo" && photoUploadId && !parentalConsent) {
       setErrorField("consent");
       setError(
         isUk
-          ? "Підтвердіть згоду батьків на обробку фото."
-          : "Подтвердите согласие родителей на обработку фото."
+          ? "Підтвердіть згоду батьків на тимчасову обробку фото."
+          : "Подтвердите согласие родителей на временную обработку фото."
       );
       return false;
     }
@@ -411,7 +457,7 @@ export default function CreateStorybookPage() {
       ? selectedFamilyOption.impliedGender
       : companionGender || undefined;
 
-  const validateStep4 = (): boolean => {
+  const validateStep5 = (): boolean => {
     setError(null);
     setErrorField(null);
 
@@ -452,9 +498,7 @@ export default function CreateStorybookPage() {
       if (familyNeedsGenderChoice && !companionGender) {
         setErrorField("companionGender");
         setError(
-          isUk
-            ? "Оберіть стать члена сім'ї."
-            : "Выберите пол члена семьи."
+          isUk ? "Оберіть стать члена сім'ї." : "Выберите пол члена семьи."
         );
         return false;
       }
@@ -482,7 +526,7 @@ export default function CreateStorybookPage() {
     return true;
   };
 
-  const skipStep4 = () => {
+  const skipStep5 = () => {
     setCompanionType("none");
     setPetSpeciesChoice("");
     setCustomPetSpecies("");
@@ -492,13 +536,18 @@ export default function CreateStorybookPage() {
     setCompanionName("");
     setCompanionDescription("");
     clearCompanionPhoto();
-    setErrorField(null);
-    setError(null);
-    setStep(5);
+    goStep(6);
   };
 
-  const handleCreateStorybook = async (skipStep5 = false) => {
-    if (!validateStep1()) return;
+  const handleCreateStorybook = async (skipStep6 = false) => {
+    if (!validateStep1()) {
+      setStep(1);
+      return;
+    }
+    if (!validateStep2()) {
+      setStep(2);
+      return;
+    }
     if (settingChoice === "custom" && !customSetting.trim()) {
       setErrorField("customSetting");
       setError(
@@ -506,6 +555,7 @@ export default function CreateStorybookPage() {
           ? "Опишіть місце дії або оберіть готовий варіант."
           : "Опишите место действия или выберите готовый вариант."
       );
+      setStep(4);
       return;
     }
     if (plotChoice === "custom" && !customPlot.trim()) {
@@ -515,15 +565,16 @@ export default function CreateStorybookPage() {
           ? "Опишіть свій сюжет або оберіть готовий варіант."
           : "Опишите свой сюжет или выберите готовый вариант."
       );
-      return;
-    }
-    if (!validateStep4()) {
       setStep(4);
       return;
     }
+    if (!validateStep5()) {
+      setStep(5);
+      return;
+    }
     if (
-      !skipStep5 &&
-      step === 5 &&
+      !skipStep6 &&
+      step === 6 &&
       toyChoice === "none" &&
       !favoriteToy.trim() &&
       !dedication.trim()
@@ -536,8 +587,10 @@ export default function CreateStorybookPage() {
       return;
     }
 
-    const effectiveToy = skipStep5 || toyChoice === "none" ? undefined : favoriteToy.trim() || undefined;
-    const effectiveDedication = skipStep5 ? undefined : dedication.trim() || undefined;
+    const usePhoto = appearanceMode === "photo" && Boolean(photoUploadId);
+    const effectiveToy =
+      skipStep6 || toyChoice === "none" ? undefined : favoriteToy.trim() || undefined;
+    const effectiveDedication = skipStep6 ? undefined : dedication.trim() || undefined;
 
     setError(null);
     setSubmitting(true);
@@ -551,11 +604,11 @@ export default function CreateStorybookPage() {
           childNameVocative: childNameVocative.trim() || undefined,
           gender,
           ageGroup,
-          photoUploadId,
-          parentalConsent,
-          hairColor: hairColor.trim() || undefined,
-          eyeColor: eyeColor.trim() || undefined,
-          hasGlasses,
+          photoUploadId: usePhoto ? photoUploadId : undefined,
+          parentalConsent: usePhoto ? parentalConsent : false,
+          hairColor: !usePhoto && hairColor.trim() ? hairColor.trim() : undefined,
+          eyeColor: !usePhoto && eyeColor.trim() ? eyeColor.trim() : undefined,
+          hasGlasses: !usePhoto ? hasGlasses : false,
           layoutMode,
           artStyle,
           tone,
@@ -566,7 +619,8 @@ export default function CreateStorybookPage() {
           companionSpecies: companionType === "pet" ? resolvedPetSpecies : undefined,
           companionRelation: companionType === "family" ? resolvedFamilyRelation : undefined,
           companionGender: resolvedCompanionGender,
-          companionName: companionType === "none" ? undefined : companionName.trim() || undefined,
+          companionName:
+            companionType === "none" ? undefined : companionName.trim() || undefined,
           companionDescription:
             companionType === "none" ? undefined : companionDescription.trim() || undefined,
           companionPhotoUploadId:
@@ -591,230 +645,257 @@ export default function CreateStorybookPage() {
   if (!sbEnabled) {
     return (
       <div className="mx-auto max-w-xl py-16">
-        <div className="rounded-2xl border border-amber-300/25 bg-[#121a30]/95 p-8 text-center space-y-4 shadow-xl">
-          <h1 className="font-serif-book text-2xl font-bold text-white">
+        <div className="space-y-4 rounded-[28px] border border-[var(--color-rule)] bg-[var(--color-surface)] p-8 text-center shadow-[var(--shadow-card)]">
+          <div className="mx-auto flex justify-center">
+            <IconStorybook className="h-14 w-14" />
+          </div>
+          <h1 className="font-display text-2xl font-extrabold text-[var(--color-ink)]">
             {isUk ? "Послуга тимчасово вимкнена" : "Услуга временно отключена"}
           </h1>
-          <p className="text-sm text-slate-300">
+          <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">
             {isUk
               ? "Створення нових казок зараз призупинено адміністратором. Завітайте трохи згодом."
               : "Создание новых сказок сейчас приостановлено администратором. Загляните чуть позже."}
           </p>
-          <button
-            type="button"
-            onClick={() => router.push(l("/"))}
-            className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-[#0b1020] hover:bg-amber-300"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {isUk ? "На головну" : "На главную"}
-          </button>
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => router.push(l("/"))}
+              className="btn-primary px-6 py-3 text-sm"
+            >
+              {isUk ? "На головну" : "На главную"}
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
+  const trimmedName = childName.trim();
+  const currentPrice = getStorybookPrice(pageCount);
+
+  const containerWidth =
+    step === 3 || step === 4 ? "max-w-[820px]" : step === 2 || step >= 5 ? "max-w-[600px]" : "max-w-[560px]";
+
+  const progressLabel = (() => {
+    const suffix = step > 1 && trimmedName ? ` · ${trimmedName}` : "";
+    if (step <= 4) {
+      return `${isUk ? `Крок ${step} з 4` : `Шаг ${step} из 4`}${suffix}`;
+    }
+    return `${
+      step === 5
+        ? isUk
+          ? "Додатково · Спутник (1 з 2)"
+          : "Дополнительно · Спутник (1 из 2)"
+        : isUk
+        ? "Додатково · Деталі (2 з 2)"
+        : "Дополнительно · Детали (2 из 2)"
+    }${suffix}`;
+  })();
+
+  const stepTitle = (() => {
+    switch (step) {
+      case 1:
+        return isUk ? "Для кого створюємо казку?" : "Для кого создаём сказку?";
+      case 2:
+        return isUk ? "Як виглядатиме герой?" : "Как будет выглядеть герой?";
+      case 3:
+        return isUk ? "Формат книги та стиль малюнків" : "Формат книги и стиль рисунков";
+      case 4:
+        return isUk ? "Сюжет та обсяг книги" : "Сюжет и объём книги";
+      case 5:
+        return isUk ? "Додати другого персонажа?" : "Добавить второго персонажа?";
+      case 6:
+        return isUk ? "Улюблена іграшка та присвята" : "Любимая игрушка и посвящение";
+    }
+  })();
+
+  const inputClass =
+    "h-12 w-full rounded-[14px] border bg-[var(--color-surface)] px-4 text-[15px] text-[var(--color-ink)] placeholder:text-[var(--color-muted)]/70 shadow-[0_2px_8px_-6px_rgba(36,29,24,0.16)] transition focus:outline-none";
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-14">
-      <ImageLightbox item={lightbox} onClose={() => setLightbox(null)} />
+    <div className="mx-auto w-full pb-14 pt-4 sm:pt-8">
+      <TactileLightbox item={lightbox} onClose={() => setLightbox(null)} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-300">
-            <BookOpen className="h-3.5 w-3.5" />
-            {isUk ? "Конструктор казки PDF" : "Конструктор сказки PDF"}
-          </span>
-          <h1 className="font-serif-book text-2xl font-bold text-white sm:text-3xl">
-            {isUk ? "Створіть персональну книгу" : "Создайте персональную книгу"}
-          </h1>
-        </div>
-      </div>
-
-      {/* Visual Stepper */}
-      <div className="flex items-center gap-2 text-xs">
-        {[
-          { n: 1, uk: "1. Герой та фото", ru: "1. Герой и фото" },
-          { n: 2, uk: "2. Верстка і стиль", ru: "2. Вёрстка и стиль" },
-          { n: 3, uk: "3. Світ і сюжет", ru: "3. Мир и сюжет" },
-        ].map((item) => (
-          <button
-            key={item.n}
-            type="button"
-            onClick={() => {
-              if (item.n <= step) setStep(item.n as 1 | 2 | 3);
+      <div className={`mx-auto w-full space-y-6 transition-all ${containerWidth}`}>
+        {/* Clean Centered Step Progress + Heading directly on warm cream canvas */}
+        <header className="space-y-2.5 text-center">
+          <WizardProgress
+            currentIndex={step <= 4 ? step - 1 : 3}
+            total={4}
+            label={progressLabel}
+            accentClass="bg-[var(--color-butter-ink)]"
+            onSelectStep={(idx) => {
+              const target = (idx + 1) as 1 | 2 | 3 | 4;
+              if (target < step) goStep(target);
             }}
-            className={`flex-1 rounded-xl border px-3 py-2.5 text-left font-semibold transition ${
-              step === item.n
-                ? "border-amber-400 bg-amber-400/15 text-amber-200"
-                : step > item.n
-                ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
-                : "border-white/10 bg-white/5 text-slate-400"
-            }`}
+          />
+          <h1 className="font-display text-[1.75rem] font-extrabold leading-[1.15] tracking-[-0.02em] text-[var(--color-ink)] sm:text-[2.05rem]">
+            {stepTitle}
+          </h1>
+        </header>
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
           >
-            {isUk ? item.uk : item.ru}
-          </button>
-        ))}
-        {step >= 4 && (
-          <div className="rounded-xl border border-amber-400 bg-amber-400/15 px-3 py-2.5 font-semibold text-amber-200">
-            {isUk ? `Опц. ${step}/5` : `Доп. ${step}/5`}
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <span>{error}</span>
           </div>
         )}
-      </div>
 
-      {error && (
-        <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
-      )}
-
-      <div className="rounded-2xl border border-white/10 bg-[#121a30]/95 p-6 shadow-xl sm:p-8 space-y-7">
-        {/* STEP 1: Symmetrical rows */}
+        {/* ================================================================ */}
+        {/* STEP 1: LANGUAGE (TEXT ONLY) + GENDER + NAME + AGE GROUP         */}
+        {/* ================================================================ */}
         {step === 1 && (
-          <div className="space-y-6">
-            <h2 className="font-serif-book text-xl font-bold text-amber-100">
-              {isUk
-                ? "Крок 1. Мова, дитина та фото (фото — опціонально)"
-                : "Шаг 1. Язык, ребёнок и фото (фото — опционально)"}
-            </h2>
-
-            {/* Row 1: Language (50%) + Gender (50%, Boy first & default) — matched height */}
-            <div className="grid gap-5 md:grid-cols-2">
-              <div>
-                <SectionHeading title={isUk ? "Мова книги" : "Язык книги"} />
-                <div className="grid grid-cols-2 gap-3">
-                  {(["uk", "ru"] as const).map((l) => {
-                    const active = bookLang === l;
-                    return (
-                      <button
-                        key={l}
-                        type="button"
-                        onClick={() => handleBookLangChange(l)}
-                        className={`flex h-[68px] items-center gap-3 rounded-xl border px-3.5 text-left transition ${
-                          active
-                            ? "border-amber-400 bg-amber-400/15 text-amber-100"
-                            : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
-                        }`}
-                      >
-                        <LanguageGlyph lang={l} active={active} />
-                        <div>
-                          <div className="text-sm font-bold">
-                            {l === "uk" ? "Українська" : "Русский"}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {l === "uk" ? "Текст і коректор" : "Текст и корректор"}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div
-                className={
-                  errorField === "gender"
-                    ? "rounded-2xl border border-rose-400/80 bg-rose-500/10 p-3 -m-3 ring-1 ring-rose-400/40 transition"
-                    : ""
-                }
-              >
-                <SectionHeading
-                  title={isUk ? "Стать дитини *" : "Пол ребёнка *"}
-                  badge={isUk ? "обов'язково" : "обязательно"}
-                />
-                <div className="grid grid-cols-2 gap-3">
-                  {(["boy", "girl"] as const).map((g) => {
-                    const active = gender === g;
-                    return (
-                      <button
-                        key={g}
-                        type="button"
-                        onClick={() => {
-                          setGender(g);
-                          if (errorField === "gender") {
-                            setErrorField(null);
-                            setError(null);
-                          }
-                        }}
-                        className={`flex h-[68px] items-center gap-3 rounded-xl border px-3.5 text-left transition ${
-                          active
-                            ? "border-amber-400 bg-amber-400/15 text-amber-100"
-                            : errorField === "gender"
-                            ? "border-rose-400/60 bg-rose-500/10 text-rose-100 hover:border-rose-300"
-                            : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
-                        }`}
-                      >
-                        <GenderAvatar gender={g} active={active} />
-                        <div>
-                          <div className="text-sm font-bold">
-                            {g === "boy"
-                              ? isUk
-                                ? "Хлопчик"
-                                : "Мальчик"
-                              : isUk
-                              ? "Дівчинка"
-                              : "Девочка"}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {g === "boy"
-                              ? isUk
-                                ? "він • його"
-                                : "он • его"
-                              : isUk
-                              ? "вона • її"
-                              : "она • её"}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+          <div className="space-y-5">
+            {/* Book language — pure clean text switcher, zero visuals */}
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold text-[var(--color-ink)]">
+                {isUk ? "Мова книги" : "Язык книги"}
+              </label>
+              <div className="grid grid-cols-2 gap-1.5 rounded-[14px] border border-[var(--color-rule)] bg-[var(--color-paper-2)]/75 p-1">
+                {(["uk", "ru"] as const).map((code) => {
+                  const active = bookLang === code;
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => handleBookLangChange(code)}
+                      aria-pressed={active}
+                      className={`flex h-10 items-center justify-center rounded-[10px] text-sm transition ${
+                        active
+                          ? "bg-[var(--color-surface)] font-bold text-[var(--color-ink)] shadow-xs"
+                          : "font-medium text-[var(--color-ink-2)] hover:text-[var(--color-ink)]"
+                      }`}
+                    >
+                      {code === "uk" ? "Українська" : "Русский"}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Row 2: Always balanced 2-column Name row */}
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-amber-100">
-                  {isUk ? "Ім'я дитини *" : "Имя ребёнка *"}
-                </label>
-                <input
-                  value={childName}
-                  onChange={(e) => {
-                    setChildName(e.target.value);
-                    if (errorField === "childName") {
-                      setErrorField(null);
-                      setError(null);
-                    }
-                  }}
-                  placeholder={isUk ? "Наприклад: Михайлик або Міла" : "Например: Артём или Мила"}
-                  className={`h-11 w-full rounded-xl border px-3.5 text-sm text-white placeholder-slate-500 focus:outline-none ${
-                    errorField === "childName"
-                      ? "border-rose-400 bg-rose-500/10 ring-1 ring-rose-400/40"
-                      : "border-white/15 bg-white/5 focus:border-amber-400"
-                  }`}
-                />
+            {/* Gender — clean buttons with crisp gender symbol icons only */}
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold text-[var(--color-ink)]">
+                {isUk ? "Стать дитини" : "Пол ребёнка"}
+                <span className="ml-0.5 text-[var(--color-accent)]">*</span>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                {(["boy", "girl"] as const).map((g) => {
+                  const active = gender === g;
+                  const isGirl = g === "girl";
+                  const hasErr = errorField === "gender";
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => {
+                        setGender(g);
+                        if (errorField === "gender") {
+                          setErrorField(null);
+                          setError(null);
+                        }
+                      }}
+                      aria-pressed={active}
+                      className={`relative flex h-15 items-center justify-center gap-3 rounded-[16px] border px-4 transition duration-200 ${
+                        active
+                          ? isGirl
+                            ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]/85 ring-1 ring-[var(--color-accent)]/20 shadow-xs"
+                            : "border-[var(--color-sky-ink)] bg-[var(--color-sky-bg)] ring-1 ring-[var(--color-sky-ink)]/20 shadow-xs"
+                          : hasErr
+                          ? "border-rose-400 bg-rose-50/75"
+                          : "border-[var(--color-rule)] bg-[var(--color-surface)] shadow-[0_2px_8px_-6px_rgba(36,29,24,0.16)] hover:-translate-y-0.5 hover:border-[var(--color-butter-border)]"
+                      }`}
+                    >
+                      <GenderIconBadge gender={g} active={active} />
+                      <span className="font-display text-base font-extrabold text-[var(--color-ink)]">
+                        {g === "boy"
+                          ? isUk
+                            ? "Хлопчик"
+                            : "Мальчик"
+                          : isUk
+                          ? "Дівчинка"
+                          : "Девочка"}
+                      </span>
+                      {active && (
+                        <span
+                          className={`absolute right-2.5 top-2.5 flex h-4.5 w-4.5 items-center justify-center rounded-full text-[var(--color-surface)] ${
+                            isGirl
+                              ? "bg-[var(--color-accent)]"
+                              : "bg-[var(--color-sky-ink)]"
+                          }`}
+                        >
+                          <Check className="h-3 w-3 stroke-[2.8]" />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
+            </div>
 
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-amber-100">
-                  {bookLang === "uk"
-                    ? "Кличний відмінок (опціонально)"
-                    : "Звательная / ласковая форма (опц.)"}
-                </label>
-                <input
-                  value={childNameVocative}
-                  onChange={(e) => setChildNameVocative(e.target.value)}
-                  placeholder={
-                    bookLang === "uk" ? "Напр.: Михайлику, Міло" : "Напр.: Тёма, Милуша"
+            {/* Child Name + collapsible Vocative */}
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold text-[var(--color-ink)]">
+                {isUk ? "Ім'я дитини" : "Имя ребёнка"}
+                <span className="ml-0.5 text-[var(--color-accent)]">*</span>
+              </label>
+              <input
+                value={childName}
+                onChange={(e) => {
+                  setChildName(e.target.value);
+                  if (errorField === "childName") {
+                    setErrorField(null);
+                    setError(null);
                   }
-                  className="h-11 w-full rounded-xl border border-white/15 bg-white/5 px-3.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-                />
-              </div>
+                }}
+                placeholder={isUk ? "Михайлик або Міла" : "Артём или Мила"}
+                className={`${inputClass} ${
+                  errorField === "childName"
+                    ? "border-rose-400 bg-rose-50/70 ring-2 ring-rose-200"
+                    : "border-[var(--color-rule)] focus:border-[var(--color-butter-ink)] focus:ring-2 focus:ring-[var(--color-butter-ink)]/15"
+                }`}
+              />
+
+              {!showVocative && !childNameVocative ? (
+                <button
+                  type="button"
+                  onClick={() => setShowVocative(true)}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-butter-ink)] transition hover:underline"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                  {bookLang === "uk"
+                    ? "Уточнити кличний відмінок"
+                    : "Уточнить ласковую форму имени"}
+                </button>
+              ) : (
+                <div className="space-y-1.5 pt-1">
+                  <label className="block text-xs font-semibold text-[var(--color-ink-2)]">
+                    {bookLang === "uk"
+                      ? "Кличний відмінок (опціонально)"
+                      : "Ласковая / звательная форма (опц.)"}
+                  </label>
+                  <input
+                    value={childNameVocative}
+                    onChange={(e) => setChildNameVocative(e.target.value)}
+                    placeholder={
+                      bookLang === "uk" ? "Напр.: Михайлику, Міло" : "Напр.: Тёма, Милуша"
+                    }
+                    className={`${inputClass} h-11 border-[var(--color-rule)] text-sm focus:border-[var(--color-butter-ink)] focus:ring-2 focus:ring-[var(--color-butter-ink)]/15`}
+                  />
+                </div>
+              )}
             </div>
 
-            {/* Row 3: Full-width Age Group */}
-            <div>
-              <SectionHeading title={isUk ? "Вікова група" : "Возрастная группа"} />
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {/* Age Group */}
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold text-[var(--color-ink)]">
+                {isUk ? "Вікова група" : "Возрастная группа"}
+              </label>
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
                 {sbConfig.ageGroups.map((item) => {
                   const active = ageGroup === item.code;
                   return (
@@ -822,20 +903,19 @@ export default function CreateStorybookPage() {
                       key={item.code}
                       type="button"
                       onClick={() => setAgeGroup(item.code)}
-                      className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${
+                      aria-pressed={active}
+                      className={`relative flex flex-col items-center gap-1.5 rounded-[16px] border px-3 py-3.5 text-center transition duration-200 ${
                         active
-                          ? "border-amber-400 bg-amber-400/15 text-amber-100"
-                          : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
+                          ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] ring-1 ring-[var(--color-butter-ink)]/20 shadow-xs"
+                          : "border-[var(--color-rule)] bg-[var(--color-surface)] shadow-[0_2px_8px_-6px_rgba(36,29,24,0.14)] hover:-translate-y-0.5 hover:border-[var(--color-butter-border)]"
                       }`}
                     >
-                      <AgeBadgeVisual age={item.code} />
-                      <div>
-                        <div className="text-sm font-bold">
-                          {item.code} {isUk ? "р." : "л."} • {item.label[lang]}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          {item.hint[lang]}
-                        </div>
+                      <TactileAgeVisual code={item.code} active={active} />
+                      <div className="font-display text-sm font-extrabold text-[var(--color-ink)]">
+                        {item.code} {isUk ? "р." : "л."}
+                      </div>
+                      <div className="text-[11px] leading-tight text-[var(--color-ink-2)]">
+                        {item.label[lang]}
                       </div>
                     </button>
                   );
@@ -843,214 +923,357 @@ export default function CreateStorybookPage() {
               </div>
             </div>
 
-            {/* Row 4: Photo + Symmetrical 3-column appearance grid (2x2 swatches, zero awkward wrapping) */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
-                  {photoPreviewUrl ? (
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-amber-300/40">
-                      <img
-                        src={photoPreviewUrl}
-                        alt="Uploaded child preview"
-                        className="h-full w-full object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={clearChildPhoto}
-                        title={isUk ? "Видалити фото" : "Удалить фото"}
-                        className="icon-button absolute right-1 top-1 rounded-full bg-black/70 p-0.5 text-white hover:bg-rose-600"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/5 text-slate-400">
-                      <Upload className="h-6 w-6" />
-                    </div>
-                  )}
-
-                  <div>
-                    <div className="text-sm font-bold text-amber-100">
-                      {isUk
-                        ? "Фото дитини для схожості героя (опціонально)"
-                        : "Фото ребёнка для портретного сходства (опционально)"}
-                    </div>
-                    <p className="text-xs text-slate-400">
-                      {isUk
-                        ? "EXIF-метадані видаляються автоматично, фото зберігається лише на час генерації."
-                        : "EXIF-метаданные удаляются автоматически, фото хранится только на время генерации."}
-                    </p>
-                  </div>
-                </div>
-
-                <label className="site-button inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-300/35 bg-amber-400/15 px-4 py-2.5 text-xs font-semibold text-amber-200 hover:bg-amber-400/25">
-                  {uploadingChild ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Upload className="h-4 w-4" />
-                  )}
-                  {photoName || (isUk ? "Завантажити фото" : "Загрузить фото")}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    className="hidden"
-                    onChange={(e) => void handlePhotoUpload(e.target.files?.[0], "child")}
-                  />
-                </label>
-              </div>
-
-              {photoUploadId ? (
-                <label
-                  className={`flex items-start gap-2.5 rounded-xl p-2 -mx-2 text-xs transition ${
-                    errorField === "consent"
-                      ? "border border-rose-400/70 bg-rose-500/10 text-rose-100"
-                      : "text-slate-200"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={parentalConsent}
-                    onChange={(e) => {
-                      setParentalConsent(e.target.checked);
-                      if (errorField === "consent") {
-                        setErrorField(null);
-                        setError(null);
-                      }
-                    }}
-                    className="mt-0.5"
-                  />
-                  <span>
-                    {isUk
-                      ? "Я є батьком/законним представником дитини і даю згоду на тимчасову обробку фото для створення ілюстрацій казки."
-                      : "Я являюсь родителем/законным представителем ребёнка и даю согласие на временную обработку фото для создания иллюстраций сказки."}
-                  </span>
-                </label>
-              ) : (
-                <div className="space-y-3 pt-4 border-t border-white/10">
-                  <div className="text-xs font-semibold text-slate-300">
-                    {isUk ? "Або оберіть зовнішність без фото:" : "Или выберите внешность без фото:"}
-                  </div>
-                  <div className="grid gap-4 md:grid-cols-3">
-                    {/* Col 1: 2x2 Hair swatches */}
-                    <div className="space-y-2">
-                      <div className="text-xs font-medium text-slate-300">
-                        {isUk ? "Колір волосся" : "Цвет волос"}
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        {sbConfig.hairSwatches.map((s) => {
-                          const label = s.label[lang];
-                          const val = s.promptEn || label;
-                          const active = hairColor === val || hairColor === label;
-                          return (
-                            <button
-                              key={s.slug}
-                              type="button"
-                              onClick={() => setHairColor(active ? "" : val)}
-                              className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition ${
-                                active
-                                  ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                                  : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
-                              }`}
-                            >
-                              <span
-                                className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/30"
-                                style={{ backgroundColor: s.color }}
-                              />
-                              <span className="truncate">{label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Col 2: 2x2 Eye swatches */}
-                    <div className="space-y-2">
-                      <div className="text-xs font-medium text-slate-300">
-                        {isUk ? "Колір очей" : "Цвет глаз"}
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        {sbConfig.eyeSwatches.map((s) => {
-                          const label = s.label[lang];
-                          const val = s.promptEn || label;
-                          const active = eyeColor === val || eyeColor === label;
-                          return (
-                            <button
-                              key={s.slug}
-                              type="button"
-                              onClick={() => setEyeColor(active ? "" : val)}
-                              className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition ${
-                                active
-                                  ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                                  : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
-                              }`}
-                            >
-                              <span
-                                className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/30"
-                                style={{ backgroundColor: s.color }}
-                              />
-                              <span className="truncate">{label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Col 3: Details matching 2-row height */}
-                    <div className="flex flex-col space-y-2">
-                      <div className="text-xs font-medium text-slate-300">
-                        {isUk ? "Додатково" : "Детали"}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setHasGlasses((v) => !v)}
-                        className={`flex flex-1 min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                          hasGlasses
-                            ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                            : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
-                        }`}
-                      >
-                        <Glasses className="h-5 w-5 text-amber-300" />
-                        <span>{isUk ? "Дитина в окулярах" : "Ребёнок в очках"}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end">
+            <div className="space-y-3 pt-1">
               <button
                 type="button"
                 onClick={() => {
-                  if (validateStep1()) setStep(2);
+                  if (validateStep1()) goStep(2);
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-3 text-sm font-bold text-[#0b1020] hover:bg-amber-300"
+                className="btn-primary h-[52px] w-full px-6 text-[15px]"
               >
-                {isUk ? "Далі: верстка та стиль" : "Далее: вёрстка и стиль"}
-                <ArrowRight className="h-4 w-4" />
+                <span>{isUk ? "Продовжити" : "Продолжить"}</span>
+                <ArrowRight className="h-4.5 w-4.5" />
+              </button>
+
+              <div className="flex justify-center pt-1">
+                <Link
+                  href={l("/kazka")}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:text-[var(--color-ink)]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>
+                    {isUk ? "Повернутися на сторінку послуги" : "Вернуться к странице услуги"}
+                  </span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================ */}
+        {/* STEP 2: PHOTO VS LIVE INTERACTIVE HERO BUILDER                   */}
+        {/* ================================================================ */}
+        {step === 2 && (
+          <div className="space-y-5">
+            {/* Clean 2-tab mode selector */}
+            <div className="grid grid-cols-2 gap-1.5 rounded-[16px] border border-[var(--color-rule)] bg-[var(--color-paper-2)]/75 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAppearanceMode("photo");
+                  setError(null);
+                  setErrorField(null);
+                }}
+                aria-pressed={appearanceMode === "photo"}
+                className={`flex h-11 items-center justify-center gap-2 rounded-[12px] px-3 text-sm transition ${
+                  appearanceMode === "photo"
+                    ? "bg-[var(--color-surface)] font-bold text-[var(--color-ink)] shadow-xs"
+                    : "font-medium text-[var(--color-ink-2)] hover:text-[var(--color-ink)]"
+                }`}
+              >
+                <Camera className="h-4 w-4 text-[var(--color-butter-ink)]" />
+                <span>{isUk ? "За фото дитини" : "По фото ребёнка"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAppearanceMode("manual");
+                  setError(null);
+                  setErrorField(null);
+                }}
+                aria-pressed={appearanceMode === "manual"}
+                className={`flex h-11 items-center justify-center gap-2 rounded-[12px] px-3 text-sm transition ${
+                  appearanceMode === "manual"
+                    ? "bg-[var(--color-surface)] font-bold text-[var(--color-ink)] shadow-xs"
+                    : "font-medium text-[var(--color-ink-2)] hover:text-[var(--color-ink)]"
+                }`}
+              >
+                <Palette className="h-4 w-4 text-[var(--color-butter-ink)]" />
+                <span>{isUk ? "Зібрати без фото" : "Собрать без фото"}</span>
+              </button>
+            </div>
+
+            {/* Hidden child photo file input */}
+            <input
+              ref={childFileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(e) => void handlePhotoUpload(e.target.files?.[0], "child")}
+            />
+
+            {appearanceMode === "photo" ? (
+              <div className="space-y-4">
+                {photoPreviewUrl ? (
+                  <div className="flex items-center gap-4 rounded-[22px] border border-[var(--color-sage-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
+                    <img
+                      src={photoPreviewUrl}
+                      alt="Uploaded child preview"
+                      className="h-24 w-24 shrink-0 rounded-2xl border border-[var(--color-rule)] object-cover object-top"
+                    />
+                    <div className="min-w-0 flex-1 space-y-2.5">
+                      <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--color-sage-ink)]">
+                        <Check className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{photoName}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => childFileRef.current?.click()}
+                          className="btn-secondary h-9 px-3.5 text-xs"
+                        >
+                          {uploadingChild ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5 text-[var(--color-butter-ink)]" />
+                          )}
+                          {isUk ? "Замінити фото" : "Заменить фото"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={clearChildPhoto}
+                          className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[var(--color-muted)] transition hover:bg-rose-50 hover:text-rose-700"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          {isUk ? "Видалити" : "Удалить"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => childFileRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        childFileRef.current?.click();
+                      }
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragChild(true);
+                    }}
+                    onDragLeave={() => setDragChild(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragChild(false);
+                      const dropped = e.dataTransfer.files?.[0];
+                      if (dropped) void handlePhotoUpload(dropped, "child");
+                    }}
+                    className={`flex cursor-pointer flex-col items-center justify-center gap-3.5 rounded-[22px] border-2 border-dashed bg-[var(--color-surface)] px-6 py-7 text-center shadow-[0_2px_10px_-6px_rgba(36,29,24,0.14)] transition sm:flex-row sm:text-left ${
+                      dragChild
+                        ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)]/60"
+                        : "border-[var(--color-butter-border)] hover:border-[var(--color-butter-ink)] hover:bg-[var(--color-butter-bg)]/30"
+                    }`}
+                  >
+                    {uploadingChild ? (
+                      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-butter-bg)] text-[var(--color-butter-ink)]">
+                        <Loader2 className="h-6 w-6 animate-spin" />
+                      </span>
+                    ) : (
+                      <TactilePhotoUploadVisual variant="butter" className="h-14 w-14" />
+                    )}
+                    <div className="space-y-1">
+                      <div className="font-display text-base font-extrabold text-[var(--color-ink)]">
+                        {isUk
+                          ? "Завантажити фото для схожості героя"
+                          : "Загрузить фото для портретного сходства"}
+                      </div>
+                      <div className="text-xs text-[var(--color-ink-2)]">
+                        {isUk
+                          ? "Перетягніть сюди або оберіть файл · JPG, PNG, WebP"
+                          : "Перетащите сюда или выберите файл · JPG, PNG, WebP"}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {photoUploadId && (
+                  <label
+                    className={`flex cursor-pointer items-start gap-2.5 rounded-[18px] border bg-[var(--color-surface)] p-4 text-xs leading-relaxed text-[var(--color-ink-2)] transition ${
+                      errorField === "consent"
+                        ? "border-rose-400 bg-rose-50/75 text-rose-900 ring-2 ring-rose-200"
+                        : "border-[var(--color-rule)]"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={parentalConsent}
+                      onChange={(e) => {
+                        setParentalConsent(e.target.checked);
+                        if (errorField === "consent") {
+                          setErrorField(null);
+                          setError(null);
+                        }
+                      }}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--color-accent)]"
+                    />
+                    <span>
+                      {isUk
+                        ? "Я є батьком/законним представником дитини і даю згоду на тимчасову обробку фото для створення ілюстрацій казки."
+                        : "Я являюсь родителем/законным представителем ребёнка и даю согласие на временную обработку фото для создания иллюстраций сказки."}
+                    </span>
+                  </label>
+                )}
+
+                <div className="flex items-center gap-2.5 px-1 text-xs text-[var(--color-ink-2)]">
+                  <IconPrivacyShield className="h-5.5 w-5.5 shrink-0" />
+                  <span>
+                    {isUk
+                      ? "EXIF-метадані очищаються автоматично; вихідне фото видаляється одразу після генерації."
+                      : "EXIF-метаданные очищаются автоматически; исходное фото удаляется сразу после генерации."}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              /* Interactive Live Hero Builder (no photo needed) */
+              <div className="grid items-center gap-6 rounded-[26px] border border-[var(--color-butter-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)] sm:grid-cols-[180px_1fr] sm:p-6">
+                <div className="flex justify-center">
+                  <StorybookHeroPreview
+                    gender={gender}
+                    hairHex={selectedHairSwatch?.color}
+                    eyeHex={selectedEyeSwatch?.color}
+                    hasGlasses={hasGlasses}
+                    childName={trimmedName}
+                  />
+                </div>
+
+                <div className="space-y-4">
+                  {/* Hair Color Swatches */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold uppercase tracking-[0.05em] text-[var(--color-ink-2)]">
+                      {isUk ? "Колір волосся" : "Цвет волос"}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {sbConfig.hairSwatches.map((s) => {
+                        const label = s.label[lang];
+                        const val = s.promptEn || label;
+                        const active = hairColor === val || hairColor === label;
+                        return (
+                          <button
+                            key={s.slug}
+                            type="button"
+                            onClick={() => setHairColor(active ? "" : val)}
+                            aria-pressed={active}
+                            className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                              active
+                                ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)]"
+                                : "border-[var(--color-rule)] bg-[var(--color-paper)]/45 text-[var(--color-ink-2)] hover:border-[var(--color-butter-border)] hover:bg-[var(--color-surface)]"
+                            }`}
+                          >
+                            <span
+                              className="h-4 w-4 shrink-0 rounded-full border border-black/15 shadow-2xs"
+                              style={{ backgroundColor: s.color }}
+                            />
+                            <span className="truncate">{label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Eye Color Swatches */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold uppercase tracking-[0.05em] text-[var(--color-ink-2)]">
+                      {isUk ? "Колір очей" : "Цвет глаз"}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {sbConfig.eyeSwatches.map((s) => {
+                        const label = s.label[lang];
+                        const val = s.promptEn || label;
+                        const active = eyeColor === val || eyeColor === label;
+                        return (
+                          <button
+                            key={s.slug}
+                            type="button"
+                            onClick={() => setEyeColor(active ? "" : val)}
+                            aria-pressed={active}
+                            className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                              active
+                                ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)]"
+                                : "border-[var(--color-rule)] bg-[var(--color-paper)]/45 text-[var(--color-ink-2)] hover:border-[var(--color-butter-border)] hover:bg-[var(--color-surface)]"
+                            }`}
+                          >
+                            <span
+                              className="h-4 w-4 shrink-0 rounded-full border border-black/15 shadow-2xs"
+                              style={{ backgroundColor: s.color }}
+                            />
+                            <span className="truncate">{label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Glasses Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setHasGlasses((v) => !v)}
+                    aria-pressed={hasGlasses}
+                    className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+                      hasGlasses
+                        ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)]"
+                        : "border-[var(--color-rule)] bg-[var(--color-paper)]/45 text-[var(--color-ink-2)] hover:border-[var(--color-butter-border)]"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Glasses className="h-4 w-4 text-[var(--color-butter-ink)]" />
+                      {isUk ? "Дитина носить окуляри" : "Ребёнок носит очки"}
+                    </span>
+                    <span
+                      className={`flex h-5 w-5 items-center justify-center rounded-full border transition ${
+                        hasGlasses
+                          ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-ink)] text-[var(--color-surface)]"
+                          : "border-[var(--color-rule)] bg-[var(--color-surface)]"
+                      }`}
+                    >
+                      {hasGlasses && <Check className="h-3 w-3 stroke-[2.8]" />}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => goStep(1)}
+                className="btn-secondary h-[52px] px-5 text-sm"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>{isUk ? "Назад" : "Назад"}</span>
+              </button>
+              <button
+                type="button"
+                disabled={uploadingChild}
+                onClick={() => {
+                  if (validateStep2()) goStep(3);
+                }}
+                className="btn-primary h-[52px] flex-1 px-6 text-[15px] disabled:opacity-55"
+              >
+                <span>{isUk ? "Продовжити" : "Продолжить"}</span>
+                <ArrowRight className="h-4.5 w-4.5" />
               </button>
             </div>
           </div>
         )}
 
-        {/* STEP 2: Generated Layout Photos + Distinct Art Styles + Magnifier Lightbox */}
-        {step === 2 && (
-          <div className="space-y-8">
-            <h2 className="font-serif-book text-xl font-bold text-amber-100">
-              {isUk
-                ? "Крок 2. Режим верстки та стиль ілюстрацій"
-                : "Шаг 2. Режим вёрстки и стиль иллюстраций"}
-            </h2>
-
-            <div>
-              <SectionHeading
-                title={isUk ? "Режим верстки" : "Режим вёрстки"}
-                badge={
-                  isUk
-                    ? `1 з ${sbConfig.layouts.length}`
-                    : `1 из ${sbConfig.layouts.length}`
-                }
-              />
+        {/* ================================================================ */}
+        {/* STEP 3: LAYOUT MODE + ART STYLES                                 */}
+        {/* ================================================================ */}
+        {step === 3 && (
+          <div className="space-y-7">
+            {/* Layout Modes */}
+            <section className="space-y-3">
+              <div className="flex items-center gap-2.5">
+                <TactileStorybookVisual icon="book" className="h-8 w-8" />
+                <h2 className="font-display text-base font-extrabold text-[var(--color-ink)] sm:text-lg">
+                  {isUk ? "Режим верстки сторінок" : "Режим вёрстки страниц"}
+                </h2>
+              </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 {sbConfig.layouts.map((meta) => {
                   const selected = layoutMode === meta.code;
@@ -1063,21 +1286,21 @@ export default function CreateStorybookPage() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") setLayoutMode(meta.code);
                       }}
-                      className={`group cursor-pointer overflow-hidden rounded-2xl border text-left transition-colors duration-200 ${
+                      className={`group cursor-pointer overflow-hidden rounded-[22px] border bg-[var(--color-surface)] text-left shadow-[var(--shadow-card)] transition duration-200 ${
                         selected
-                          ? "border-amber-400 bg-amber-400/15 shadow-lg shadow-amber-500/10"
-                          : "border-white/10 bg-white/5 hover:border-amber-300/50 hover:bg-white/[0.08]"
+                          ? "border-[var(--color-butter-ink)] ring-2 ring-[var(--color-butter-ink)]/20"
+                          : "border-[var(--color-rule)] hover:-translate-y-0.5 hover:border-[var(--color-butter-border)]"
                       }`}
                     >
-                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--color-paper-2)]">
                         <img
                           src={meta.previewImageUrl}
                           alt={meta.label[lang]}
-                          className="h-full w-full object-cover scale-[1.01] transform-gpu will-change-transform transition-transform duration-300 ease-out group-hover:scale-[1.1]"
+                          className="h-full w-full object-cover"
                         />
                         {selected && (
-                          <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-[#0b1020] shadow-md">
-                            <Check className="h-4 w-4" />
+                          <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-butter-ink)] text-[var(--color-surface)] shadow-md">
+                            <Check className="h-4 w-4 stroke-[2.6]" />
                           </span>
                         )}
                         <button
@@ -1091,21 +1314,23 @@ export default function CreateStorybookPage() {
                               desc: meta.description[lang],
                             });
                           }}
-                          className="icon-button absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/65 text-white backdrop-blur-xs transition hover:bg-amber-400 hover:text-[#0b1020]"
+                          className="absolute bottom-3 right-3 flex h-8.5 w-8.5 items-center justify-center rounded-full border border-[var(--color-rule)] bg-[var(--color-surface)]/92 text-[var(--color-ink)] shadow-sm transition hover:bg-[var(--color-surface)]"
                         >
                           <ZoomIn className="h-4 w-4" />
                         </button>
                       </div>
-                      <div className="p-4">
+                      <div className="space-y-1 p-4">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-white">{meta.label[lang]}</span>
+                          <span className="font-display text-base font-extrabold text-[var(--color-ink)]">
+                            {meta.label[lang]}
+                          </span>
                           {meta.badge && (
-                            <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                            <span className="rounded-full bg-[var(--color-butter-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--color-butter-ink)]">
                               {meta.badge[lang]}
                             </span>
                           )}
                         </div>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                        <p className="text-xs leading-relaxed text-[var(--color-ink-2)]">
                           {meta.description[lang]}
                         </p>
                       </div>
@@ -1113,18 +1338,17 @@ export default function CreateStorybookPage() {
                   );
                 })}
               </div>
-            </div>
+            </section>
 
-            <div>
-              <SectionHeading
-                title={isUk ? "Художній стиль" : "Художественный стиль"}
-                badge={
-                  isUk
-                    ? `1 з ${sbConfig.styles.length}`
-                    : `1 из ${sbConfig.styles.length}`
-                }
-              />
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {/* Art Styles */}
+            <section className="space-y-3">
+              <div className="flex items-center gap-2.5">
+                <TactileStorybookVisual icon="palette" className="h-8 w-8" />
+                <h2 className="font-display text-base font-extrabold text-[var(--color-ink)] sm:text-lg">
+                  {isUk ? "Художній стиль ілюстрацій" : "Художественный стиль иллюстраций"}
+                </h2>
+              </div>
+              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 {sbConfig.styles.map((meta) => {
                   const selected = artStyle === meta.slug;
                   return (
@@ -1136,21 +1360,21 @@ export default function CreateStorybookPage() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") setArtStyle(meta.slug);
                       }}
-                      className={`group cursor-pointer overflow-hidden rounded-2xl border text-left transition-colors duration-200 ${
+                      className={`group cursor-pointer overflow-hidden rounded-[20px] border bg-[var(--color-surface)] text-left shadow-[var(--shadow-card)] transition duration-200 ${
                         selected
-                          ? "border-amber-400 bg-amber-400/15 shadow-lg shadow-amber-500/10"
-                          : "border-white/10 bg-white/5 hover:border-amber-300/50 hover:bg-white/[0.08]"
+                          ? "border-[var(--color-butter-ink)] ring-2 ring-[var(--color-butter-ink)]/20"
+                          : "border-[var(--color-rule)] hover:-translate-y-0.5 hover:border-[var(--color-butter-border)]"
                       }`}
                     >
-                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--color-paper-2)]">
                         <img
                           src={meta.previewImageUrl}
                           alt={meta.title[lang]}
-                          className="h-full w-full object-cover scale-[1.01] transform-gpu will-change-transform transition-transform duration-300 ease-out group-hover:scale-[1.1]"
+                          className="h-full w-full object-cover"
                         />
                         {selected && (
-                          <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-[#0b1020] shadow-md">
-                            <Check className="h-4 w-4" />
+                          <span className="absolute right-2.5 top-2.5 flex h-6.5 w-6.5 items-center justify-center rounded-full bg-[var(--color-butter-ink)] text-[var(--color-surface)] shadow-md">
+                            <Check className="h-3.5 w-3.5 stroke-[2.8]" />
                           </span>
                         )}
                         <button
@@ -1164,79 +1388,75 @@ export default function CreateStorybookPage() {
                               desc: meta.description[lang],
                             });
                           }}
-                          className="icon-button absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/65 text-white backdrop-blur-xs transition hover:bg-amber-400 hover:text-[#0b1020]"
+                          className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-rule)] bg-[var(--color-surface)]/92 text-[var(--color-ink)] shadow-sm transition hover:bg-[var(--color-surface)]"
                         >
-                          <ZoomIn className="h-4 w-4" />
+                          <ZoomIn className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <div className="p-4">
+                      <div className="space-y-1 p-3.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-white">{meta.title[lang]}</span>
+                          <span className="font-display text-sm font-extrabold text-[var(--color-ink)]">
+                            {meta.title[lang]}
+                          </span>
                           {meta.badge && (
-                            <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                            <span className="shrink-0 rounded-full bg-[var(--color-butter-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-butter-ink)]">
                               {meta.badge[lang]}
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-xs text-slate-300">{meta.description[lang]}</p>
+                        <p className="line-clamp-2 text-xs leading-snug text-[var(--color-ink-2)]">
+                          {meta.description[lang]}
+                        </p>
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
+            </section>
 
-            <div className="flex items-center justify-between pt-2 border-t border-white/10">
+            <div className="flex items-center gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => setStep(1)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5"
+                onClick={() => goStep(2)}
+                className="btn-secondary h-[52px] px-5 text-sm"
               >
                 <ArrowLeft className="h-4 w-4" />
-                {isUk ? "Назад" : "Назад"}
+                <span>{isUk ? "Назад" : "Назад"}</span>
               </button>
               <button
                 type="button"
-                onClick={() => setStep(3)}
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-3 text-sm font-bold text-[#0b1020] hover:bg-amber-300"
+                onClick={() => goStep(4)}
+                className="btn-primary h-[52px] flex-1 px-6 text-[15px]"
               >
-                {isUk ? "Далі: світ і сюжет" : "Далее: мир и сюжет"}
-                <ArrowRight className="h-4 w-4" />
+                <span>{isUk ? "Продовжити" : "Продолжить"}</span>
+                <ArrowRight className="h-4.5 w-4.5" />
               </button>
             </div>
           </div>
         )}
 
-        {/* STEP 3: Tone (4x1) + General Worlds (4x2 = 8) + Universal Plot Arcs (3x2 = 6) + Volume (3x1) */}
-        {step === 3 && (
-          <div className="space-y-8">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-serif-book text-xl font-bold text-amber-100">
-                {isUk
-                  ? "Крок 3. Оберіть настрій, світ та сюжет"
-                  : "Шаг 3. Выберите настроение, мир и сюжет"}
-              </h2>
+        {/* ================================================================ */}
+        {/* STEP 4: TONE, WORLD, PLOT, VOLUME + FAST-TRACK OR ENRICH FORK    */}
+        {/* ================================================================ */}
+        {step === 4 && (
+          <div className="space-y-7">
+            <div className="flex justify-center">
               <button
                 type="button"
                 onClick={() => applyPreset(presetIdx + 1)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-400/10 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/20"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-butter-border)] bg-[var(--color-butter-bg)] px-4 py-2 text-xs font-bold text-[var(--color-butter-ink)] transition hover:bg-[#F5E6BE]"
               >
                 <Shuffle className="h-3.5 w-3.5" />
-                {isUk ? "Випадкова комбінація" : "Случайная комбинация"}
+                {isUk ? "Підібрати випадкову ідею" : "Подобрать случайную идею"}
               </button>
             </div>
 
             {/* 1. Tone */}
-            <div>
-              <SectionHeading
-                title={isUk ? "Настрій та ритм читання" : "Настроение и ритм чтения"}
-                badge={
-                  isUk
-                    ? `1 з ${sbConfig.tones.length}`
-                    : `1 из ${sbConfig.tones.length}`
-                }
-              />
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <section className="space-y-2.5">
+              <h2 className="font-display text-base font-extrabold text-[var(--color-ink)]">
+                {isUk ? "Настрій казки" : "Настроение сказки"}
+              </h2>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {sbConfig.tones.map((tOpt) => {
                   const active = tone === tOpt.slug;
                   return (
@@ -1244,33 +1464,28 @@ export default function CreateStorybookPage() {
                       key={tOpt.slug}
                       type="button"
                       onClick={() => setTone(tOpt.slug)}
-                      className={`flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition ${
+                      aria-pressed={active}
+                      className={`relative flex flex-col items-center gap-2 rounded-[16px] border p-3.5 text-center transition duration-200 ${
                         active
-                          ? "border-amber-400 bg-amber-400/15 text-amber-100"
-                          : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
+                          ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] ring-1 ring-[var(--color-butter-ink)]/20 shadow-xs"
+                          : "border-[var(--color-rule)] bg-[var(--color-surface)] hover:-translate-y-0.5 hover:border-[var(--color-butter-border)]"
                       }`}
                     >
-                      {renderDynamicIcon(tOpt.icon, "Sparkles")}
-                      <div className="text-xs font-bold">{tOpt.label[lang]}</div>
-                      <div className="text-[11px] leading-snug text-slate-400">
-                        {tOpt.subtitle[lang]}
-                      </div>
+                      {renderDynamicIcon(tOpt.icon, "Sparkles", active, tOpt.slug, "h-11 w-11")}
+                      <span className="text-xs font-bold text-[var(--color-ink)]">
+                        {tOpt.label[lang]}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-            </div>
+            </section>
 
-            {/* 2. World / Genre Setting */}
-            <div>
-              <SectionHeading
-                title={isUk ? "Світ та жанр казки" : "Мир и жанр сказки"}
-                badge={
-                  isUk
-                    ? `${sbConfig.settings.length} світів або свій`
-                    : `${sbConfig.settings.length} миров или свой`
-                }
-              />
+            {/* 2. World / Setting */}
+            <section className="space-y-2.5">
+              <h2 className="font-display text-base font-extrabold text-[var(--color-ink)]">
+                {isUk ? "Світ казки" : "Мир сказки"}
+              </h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {sbConfig.settings.map((opt) => {
                   const active = settingChoice === opt.slug;
@@ -1283,18 +1498,18 @@ export default function CreateStorybookPage() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") setSettingChoice(opt.slug);
                       }}
-                      className={`group cursor-pointer overflow-hidden rounded-xl border text-left transition ${
+                      className={`group relative cursor-pointer overflow-hidden rounded-[18px] border bg-[var(--color-surface)] text-left transition duration-200 ${
                         active
-                          ? "border-amber-400 bg-amber-400/15 text-amber-100"
-                          : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
+                          ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)]/55 ring-1 ring-[var(--color-butter-ink)]/20 shadow-xs"
+                          : "border-[var(--color-rule)] hover:-translate-y-0.5 hover:border-[var(--color-butter-border)]"
                       }`}
                     >
                       {opt.previewImageUrl && (
-                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
+                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--color-paper-2)]">
                           <img
                             src={opt.previewImageUrl}
                             alt={opt.title[lang]}
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            className="h-full w-full object-cover"
                           />
                           <button
                             type="button"
@@ -1307,21 +1522,24 @@ export default function CreateStorybookPage() {
                                 desc: opt.description[lang],
                               });
                             }}
-                            className="icon-button absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/65 text-white hover:bg-amber-400 hover:text-[#0b1020]"
+                            className="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--color-rule)] bg-[var(--color-surface)]/92 text-[var(--color-ink)] shadow-2xs"
                           >
                             <ZoomIn className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       )}
-                      <div className="flex flex-col items-start gap-2 p-3.5">
-                        {!opt.previewImageUrl && renderDynamicIcon(opt.icon, "Sparkles")}
-                        <div className="text-xs font-bold leading-snug">
+                      <div className="flex flex-col items-start gap-2 p-3">
+                        {!opt.previewImageUrl &&
+                          renderDynamicIcon(opt.icon, "Sparkles", active, opt.slug, "h-11 w-11")}
+                        <div className="pr-4 text-xs font-bold leading-snug text-[var(--color-ink)]">
                           {opt.title[lang]}
                         </div>
-                        <div className="text-[11px] leading-snug text-slate-400">
-                          {opt.description[lang]}
-                        </div>
                       </div>
+                      {active && (
+                        <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-butter-ink)] text-[var(--color-surface)]">
+                          <Check className="h-3 w-3 stroke-[2.8]" />
+                        </span>
+                      )}
                     </div>
                   );
                 })}
@@ -1329,19 +1547,16 @@ export default function CreateStorybookPage() {
                 <button
                   type="button"
                   onClick={() => setSettingChoice("custom")}
-                  className={`flex flex-col items-start gap-2 rounded-xl border border-dashed p-3.5 text-left transition ${
+                  className={`flex flex-col items-center justify-center gap-2 rounded-[18px] border border-dashed p-3.5 text-center transition ${
                     settingChoice === "custom"
-                      ? "border-amber-400 bg-amber-400/15 text-amber-100"
-                      : "border-white/20 bg-white/[0.02] text-slate-300 hover:border-white/35"
+                      ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)]"
+                      : "border-[var(--color-rule)] bg-[var(--color-surface)]/75 text-[var(--color-ink-2)] hover:border-[var(--color-butter-ink)]/60"
                   }`}
                 >
-                  <Pencil className="h-5 w-5 text-amber-300 shrink-0" />
-                  <div className="text-xs font-bold">
+                  <TactileStorybookVisual icon="custom" className="h-11 w-11" />
+                  <span className="text-xs font-bold">
                     {isUk ? "Свій світ" : "Свой мир"}
-                  </div>
-                  <div className="text-[11px] leading-snug text-slate-400">
-                    {isUk ? "Вказати власне місце" : "Описать своё место"}
-                  </div>
+                  </span>
                 </button>
               </div>
 
@@ -1357,29 +1572,24 @@ export default function CreateStorybookPage() {
                   }}
                   placeholder={
                     isUk
-                      ? "Наприклад: чарівна школа магії на вершині старої гори..."
-                      : "Например: волшебная школа магии на вершине старой горы..."
+                      ? "Наприклад: чарівна школа магії на вершині старої гори…"
+                      : "Например: волшебная школа магии на вершине старой горы…"
                   }
-                  className={`mt-3 w-full rounded-xl border px-3.5 py-2.5 text-sm text-white focus:outline-none ${
+                  className={`${inputClass} mt-2 ${
                     errorField === "customSetting"
-                      ? "border-rose-400 bg-rose-500/10 ring-1 ring-rose-400/40"
-                      : "border-amber-300/40 bg-white/5 focus:border-amber-400"
+                      ? "border-rose-400 bg-rose-50/70 ring-2 ring-rose-200"
+                      : "border-[var(--color-rule)] focus:border-[var(--color-butter-ink)]"
                   }`}
                 />
               )}
-            </div>
+            </section>
 
-            {/* 3. Universal Plot Arcs */}
-            <div>
-              <SectionHeading
-                title={isUk ? "Головна сюжетна лінія" : "Главная сюжетная линия"}
-                badge={
-                  isUk
-                    ? `${sbConfig.plots.length} ідей або своя`
-                    : `${sbConfig.plots.length} идей или своя`
-                }
-              />
-              <div className="grid gap-3 sm:grid-cols-3">
+            {/* 3. Plot */}
+            <section className="space-y-2.5">
+              <h2 className="font-display text-base font-extrabold text-[var(--color-ink)]">
+                {isUk ? "Головний сюжет" : "Главный сюжет"}
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {sbConfig.plots.map((opt) => {
                   const active = plotChoice === opt.slug;
                   return (
@@ -1391,18 +1601,18 @@ export default function CreateStorybookPage() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") setPlotChoice(opt.slug);
                       }}
-                      className={`group cursor-pointer overflow-hidden rounded-xl border text-left transition ${
+                      className={`group relative cursor-pointer overflow-hidden rounded-[18px] border bg-[var(--color-surface)] text-left transition duration-200 ${
                         active
-                          ? "border-amber-400 bg-amber-400/15 text-amber-100"
-                          : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
+                          ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)]/55 ring-1 ring-[var(--color-butter-ink)]/20 shadow-xs"
+                          : "border-[var(--color-rule)] hover:-translate-y-0.5 hover:border-[var(--color-butter-border)]"
                       }`}
                     >
                       {opt.previewImageUrl && (
-                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
+                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--color-paper-2)]">
                           <img
                             src={opt.previewImageUrl}
                             alt={opt.title[lang]}
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            className="h-full w-full object-cover"
                           />
                           <button
                             type="button"
@@ -1415,23 +1625,29 @@ export default function CreateStorybookPage() {
                                 desc: opt.description[lang],
                               });
                             }}
-                            className="icon-button absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/65 text-white hover:bg-amber-400 hover:text-[#0b1020]"
+                            className="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--color-rule)] bg-[var(--color-surface)]/92 text-[var(--color-ink)] shadow-2xs"
                           >
                             <ZoomIn className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       )}
-                      <div className="flex items-start gap-3 p-3.5">
-                        {!opt.previewImageUrl && (
-                          <span className="mt-0.5">{renderDynamicIcon(opt.icon, "Compass")}</span>
-                        )}
-                        <div>
-                          <div className="text-xs font-bold">{opt.title[lang]}</div>
-                          <div className="mt-1 text-[11px] leading-snug text-slate-400">
+                      <div className="flex items-start gap-3 p-3">
+                        {!opt.previewImageUrl &&
+                          renderDynamicIcon(opt.icon, "Compass", active, opt.slug, "h-11 w-11")}
+                        <div className="min-w-0 pr-4">
+                          <div className="text-xs font-bold leading-snug text-[var(--color-ink)]">
+                            {opt.title[lang]}
+                          </div>
+                          <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[var(--color-ink-2)]">
                             {opt.description[lang]}
                           </div>
                         </div>
                       </div>
+                      {active && (
+                        <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-butter-ink)] text-[var(--color-surface)]">
+                          <Check className="h-3 w-3 stroke-[2.8]" />
+                        </span>
+                      )}
                     </div>
                   );
                 })}
@@ -1439,27 +1655,22 @@ export default function CreateStorybookPage() {
                 <button
                   type="button"
                   onClick={() => setPlotChoice("custom")}
-                  className={`flex items-start gap-3 rounded-xl border border-dashed p-3.5 text-left transition ${
+                  className={`flex flex-col items-center justify-center gap-2 rounded-[18px] border border-dashed p-3.5 text-center transition ${
                     plotChoice === "custom"
-                      ? "border-amber-400 bg-amber-400/15 text-amber-100"
-                      : "border-white/20 bg-white/[0.02] text-slate-300 hover:border-white/35"
+                      ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)]"
+                      : "border-[var(--color-rule)] bg-[var(--color-surface)]/75 text-[var(--color-ink-2)] hover:border-[var(--color-butter-ink)]/60"
                   }`}
                 >
-                  <Pencil className="mt-0.5 h-5 w-5 text-amber-300 shrink-0" />
-                  <div>
-                    <div className="text-xs font-bold">
-                      {isUk ? "Свій сюжет" : "Свой сюжет"}
-                    </div>
-                    <div className="mt-1 text-[11px] leading-snug text-slate-400">
-                      {isUk ? "Написати власну задумку" : "Написать свою задумку"}
-                    </div>
-                  </div>
+                  <TactileStorybookVisual icon="custom" className="h-11 w-11" />
+                  <span className="text-xs font-bold">
+                    {isUk ? "Свій сюжет" : "Свой сюжет"}
+                  </span>
                 </button>
               </div>
 
               {plotChoice === "custom" && (
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={customPlot}
                   onChange={(e) => {
                     setCustomPlot(e.target.value);
@@ -1470,109 +1681,135 @@ export default function CreateStorybookPage() {
                   }}
                   placeholder={
                     isUk
-                      ? "Опишіть у 1–2 реченнях, що має статися в казці..."
-                      : "Опишите в 1–2 предложениях, что должно произойти в сказке..."
+                      ? "Опишіть у 1–2 реченнях, що має статися в казці…"
+                      : "Опишите в 1–2 предложениях, что должно произойти в сказке…"
                   }
-                  className={`mt-3 w-full rounded-xl border px-3.5 py-2.5 text-sm text-white focus:outline-none ${
+                  className={`mt-2 w-full rounded-[14px] border bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-ink)] focus:outline-none ${
                     errorField === "customPlot"
-                      ? "border-rose-400 bg-rose-500/10 ring-1 ring-rose-400/40"
-                      : "border-amber-300/40 bg-white/5 focus:border-amber-400"
+                      ? "border-rose-400 bg-rose-50/70 ring-2 ring-rose-200"
+                      : "border-[var(--color-rule)] focus:border-[var(--color-butter-ink)]"
                   }`}
                 />
               )}
-            </div>
+            </section>
 
             {/* 4. Volume */}
-            <div>
-              <SectionHeading title={isUk ? "Обсяг книги" : "Объём книги"} />
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {sbConfig.pageVolumes.map((item) => (
-                  <button
-                    key={item.pages}
-                    type="button"
-                    onClick={() => setPageCount(item.pages)}
-                    className={`rounded-xl border px-3 py-3 text-center transition ${
-                      pageCount === item.pages
-                        ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                        : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
-                    }`}
-                  >
-                    <div className="text-sm font-bold">
-                      {item.pages} {isUk ? "стор." : "стр."} · {getStorybookPrice(item.pages)} ₴
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-slate-400">
-                      {item.readingTimeLabel[lang]}
-                    </div>
-                  </button>
-                ))}
+            <section className="space-y-2.5">
+              <h2 className="font-display text-base font-extrabold text-[var(--color-ink)]">
+                {isUk ? "Обсяг книги" : "Объём книги"}
+              </h2>
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                {sbConfig.pageVolumes.map((item) => {
+                  const active = pageCount === item.pages;
+                  return (
+                    <button
+                      key={item.pages}
+                      type="button"
+                      onClick={() => setPageCount(item.pages)}
+                      aria-pressed={active}
+                      className={`rounded-[16px] border px-3 py-3.5 text-center transition ${
+                        active
+                          ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] ring-1 ring-[var(--color-butter-ink)]/20 shadow-xs"
+                          : "border-[var(--color-rule)] bg-[var(--color-surface)] hover:border-[var(--color-butter-border)]"
+                      }`}
+                    >
+                      <div className="font-display text-sm font-extrabold text-[var(--color-ink)] sm:text-base">
+                        {item.pages} {isUk ? "стор." : "стр."} · {getStorybookPrice(item.pages)} ₴
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[var(--color-ink-2)]">
+                        {item.readingTimeLabel[lang]}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-              <p className="mt-2 text-[11px] text-slate-400">
-                {isUk
-                  ? `Спочатку безкоштовне прев'ю (обкладинка, перші ${sbConfig.previewPagesCount} сторінки з ілюстраціями та весь текст). Решта ілюстрацій домальовується після оплати (безпечний холд Plata by mono).`
-                  : `Сначала бесплатное превью (обложка, первые ${sbConfig.previewPagesCount} страницы с иллюстрациями и весь текст). Остальные иллюстрации дорисовываются после оплаты (безопасный холд Plata by mono).`}
-              </p>
-            </div>
+            </section>
 
-            {/* Main Fork */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/10">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                {isUk ? "Назад" : "Назад"}
-              </button>
-
-              <div className="flex flex-wrap gap-2.5">
+            {/* Step 4 Fork Footer */}
+            <div className="space-y-3 border-t border-[var(--color-rule-2)] pt-5">
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
                 <button
                   type="button"
-                  onClick={() => setStep(4)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-200 hover:bg-white/10"
+                  onClick={() => goStep(3)}
+                  className="btn-secondary h-[52px] w-full px-5 text-sm sm:w-auto"
                 >
-                  <SlidersHorizontal className="h-4 w-4 text-amber-300" />
-                  {isUk ? "Налаштувати далі" : "Настроить дальше"}
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>{isUk ? "Назад" : "Назад"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => goStep(5)}
+                  className="inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-[var(--color-butter-border)] bg-[var(--color-butter-bg)] px-5 text-sm font-semibold text-[var(--color-butter-ink)] transition hover:-translate-y-[1.5px] hover:border-[var(--color-butter-ink)] hover:bg-[#F5E6BE] sm:w-auto"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  <span>{isUk ? "Додати супутника й деталі" : "Добавить спутника и детали"}</span>
                 </button>
 
                 <button
                   type="button"
                   disabled={submitting}
-                  onClick={() => void handleCreateStorybook()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-amber-500 px-6 py-3 text-sm font-bold text-[#0b1020] shadow-lg shadow-amber-500/20 hover:brightness-105 disabled:opacity-50"
+                  onClick={() => void handleCreateStorybook(true)}
+                  className="btn-primary h-[52px] w-full px-6 text-[15px] sm:flex-1 disabled:opacity-55"
                 >
                   {submitting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4.5 w-4.5 animate-spin" />
                   ) : (
-                    <Sparkles className="h-4 w-4" />
+                    <Sparkles className="h-4.5 w-4.5" />
                   )}
-                  {isUk
-                    ? `Створити казку · ${getStorybookPrice(pageCount)} ₴`
-                    : `Создать сказку · ${getStorybookPrice(pageCount)} ₴`}
+                  <span>
+                    {submitting
+                      ? isUk
+                        ? "Створюємо прев'ю…"
+                        : "Создаём превью…"
+                      : isUk
+                      ? "Створити безкоштовне прев'ю"
+                      : "Создать бесплатное превью"}
+                  </span>
+                  {!submitting && <ArrowRight className="h-4.5 w-4.5" />}
                 </button>
               </div>
+
+              <p className="text-center text-xs text-[var(--color-muted)]">
+                {(() => {
+                  const n = sbConfig.previewPagesCount;
+                  const mod10 = n % 10;
+                  const mod100 = n % 100;
+                  const illusWord = isUk
+                    ? mod10 === 1 && mod100 !== 11
+                      ? "ілюстрація"
+                      : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+                      ? "ілюстрації"
+                      : "ілюстрацій"
+                    : mod10 === 1 && mod100 !== 11
+                    ? "иллюстрация"
+                    : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+                    ? "иллюстрации"
+                    : "иллюстраций";
+                  return isUk
+                    ? `Прев'ю безкоштовне (обкладинка, ${n} ${illusWord} та весь текст) · повна казка після перегляду коштує ${currentPrice} ₴`
+                    : `Превью бесплатно (обложка, ${n} ${illusWord} и весь текст) · полная сказка после просмотра стоит ${currentPrice} ₴`;
+                })()}
+              </p>
             </div>
           </div>
         )}
 
-        {/* STEP 4 (Optional): Companion */}
-        {step === 4 && (
+        {/* ================================================================ */}
+        {/* STEP 5 (OPTIONAL): COMPANION                                     */}
+        {/* ================================================================ */}
+        {step === 5 && (
           <div className="space-y-5">
-            <h2 className="font-serif-book text-xl font-bold text-amber-100">
-              {isUk
-                ? "Крок 4 (опціонально). Другий персонаж"
-                : "Шаг 4 (опционально). Второй персонаж"}
-            </h2>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {(
                 [
-                  { k: "none", uk: "Без супутника", ru: "Без спутника", icon: Ban },
-                  { k: "pet", uk: "Улюбленець", ru: "Питомец", icon: PawPrint },
-                  { k: "family", uk: "Член сім'ї", ru: "Член семьи", icon: Users },
-                  { k: "friend", uk: "Друг / подруга", ru: "Друг / подруга", icon: UserCheck },
+                  { k: "none", uk: "Без супутника", ru: "Без спутника" },
+                  { k: "pet", uk: "Улюбленець", ru: "Питомец" },
+                  { k: "family", uk: "Член сім'ї", ru: "Член семьи" },
+                  { k: "friend", uk: "Друг / подруга", ru: "Друг / подруга" },
                 ] as const
               ).map((item) => {
-                const Icon = item.icon;
+                const active = companionType === item.k;
                 return (
                   <button
                     key={item.k}
@@ -1595,43 +1832,30 @@ export default function CreateStorybookPage() {
                         clearCompanionPhoto();
                       }
                     }}
-                    className={`flex flex-col items-center gap-1.5 rounded-xl border p-3.5 text-xs font-semibold transition ${
-                      companionType === item.k
-                        ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                        : "border-white/10 bg-white/5 text-slate-300"
+                    className={`flex flex-col items-center gap-2 rounded-[16px] border p-3.5 text-center text-xs font-bold transition ${
+                      active
+                        ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)] ring-1 ring-[var(--color-butter-ink)]/20"
+                        : "border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink-2)] hover:-translate-y-0.5 hover:border-[var(--color-butter-border)]"
                     }`}
                   >
-                    <Icon className="h-5 w-5 text-amber-300" />
+                    <TactileCompanionTypeVisual kind={item.k} className="h-11 w-11" />
                     <span>{isUk ? item.uk : item.ru}</span>
-                    {item.k === "none" && (
-                      <span className="text-[10px] font-normal text-slate-400">
-                        {isUk ? "за замовчуванням" : "по умолчанию"}
-                      </span>
-                    )}
                   </button>
                 );
               })}
             </div>
 
             {companionType !== "none" && (
-              <div className="space-y-4">
-                {/* Pet species + gender (always shown for pet) */}
+              <div className="space-y-4 rounded-[22px] border border-[var(--color-rule)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
+                {/* Pet species + gender */}
                 {companionType === "pet" && (
-                  <div className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                    <div
-                      className={
-                        errorField === "companionSpecies"
-                          ? "rounded-xl border border-rose-400/70 bg-rose-500/10 p-2.5 -m-2.5 ring-1 ring-rose-400/40"
-                          : ""
-                      }
-                    >
-                      <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-amber-100">
-                        <span>{isUk ? "Хто це? (вид улюбленця) *" : "Кто это? (вид питомца) *"}</span>
-                        <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                          {isUk ? "обов'язково" : "обязательно"}
-                        </span>
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <div className="text-xs font-bold text-[var(--color-ink)]">
+                        {isUk ? "Вид улюбленця" : "Вид питомца"}
+                        <span className="ml-0.5 text-[var(--color-accent)]">*</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                         {sbConfig.petSpecies.map((sp) => {
                           const active = petSpeciesChoice === sp.slug;
                           return (
@@ -1645,123 +1869,95 @@ export default function CreateStorybookPage() {
                                   setError(null);
                                 }
                               }}
-                              className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                              className={`flex items-center gap-2.5 rounded-[14px] border px-2.5 py-2 text-left text-xs font-semibold transition ${
                                 active
-                                  ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                                  : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
+                                  ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)] shadow-2xs"
+                                  : "border-[var(--color-rule)] bg-[var(--color-paper)]/40 text-[var(--color-ink-2)] hover:border-[var(--color-butter-border)] hover:bg-[var(--color-surface)]"
                               }`}
                             >
-                              {sp.label[lang]}
+                              <TactilePetSpeciesVisual slug={sp.slug} className="h-7 w-7" />
+                              <span className="min-w-0 leading-tight">{sp.label[lang]}</span>
                             </button>
                           );
                         })}
                         <button
                           type="button"
-                          onClick={() => {
-                            setPetSpeciesChoice("custom");
-                            if (errorField === "companionSpecies") {
-                              setErrorField(null);
-                              setError(null);
-                            }
-                          }}
-                          className={`rounded-xl border border-dashed px-3 py-2 text-xs font-semibold transition ${
+                          onClick={() => setPetSpeciesChoice("custom")}
+                          className={`flex items-center gap-2.5 rounded-[14px] border border-dashed px-2.5 py-2 text-left text-xs font-semibold transition ${
                             petSpeciesChoice === "custom"
-                              ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                              : "border-white/20 bg-white/[0.02] text-slate-300 hover:border-white/35"
+                              ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)]"
+                              : "border-[var(--color-rule)] text-[var(--color-ink-2)] hover:border-[var(--color-butter-border)]"
                           }`}
                         >
-                          {isUk ? "Свій варіант" : "Свой вариант"}
+                          <TactilePetSpeciesVisual slug="custom" className="h-7 w-7" />
+                          <span className="min-w-0 leading-tight">
+                            {isUk ? "Свій варіант" : "Свой вариант"}
+                          </span>
                         </button>
                       </div>
                       {petSpeciesChoice === "custom" && (
                         <input
                           value={customPetSpecies}
-                          onChange={(e) => {
-                            setCustomPetSpecies(e.target.value);
-                            if (errorField === "companionSpecies") {
-                              setErrorField(null);
-                              setError(null);
-                            }
-                          }}
+                          onChange={(e) => setCustomPetSpecies(e.target.value)}
                           placeholder={
-                            isUk
-                              ? "Наприклад: хамелеон, шиншила, тхір..."
-                              : "Например: хамелеон, шиншилла, хорёк..."
+                            isUk ? "Напр.: хамелеон, шиншила…" : "Напр.: хамелеон, шиншилла…"
                           }
-                          className="mt-2.5 w-full rounded-xl border border-amber-300/40 bg-white/5 px-3.5 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                          className={`${inputClass} h-11 border-[var(--color-rule)] text-sm`}
                         />
                       )}
                     </div>
 
-                    <div
-                      className={
-                        errorField === "companionGender"
-                          ? "rounded-xl border border-rose-400/70 bg-rose-500/10 p-2.5 -m-2.5 ring-1 ring-rose-400/40"
-                          : ""
-                      }
-                    >
-                      <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-amber-100">
-                        <span>{isUk ? "Стать улюбленця *" : "Пол питомца *"}</span>
-                        <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                          {isUk ? "обов'язково" : "обязательно"}
-                        </span>
+                    <div className="space-y-2">
+                      <div className="text-xs font-bold text-[var(--color-ink)]">
+                        {isUk ? "Стать улюбленця" : "Пол питомца"}
+                        <span className="ml-0.5 text-[var(--color-accent)]">*</span>
                       </div>
                       <div className="grid grid-cols-2 gap-2.5">
                         {(
                           [
-                            {
-                              k: "male" as const,
-                              uk: "Хлопчик (він)",
-                              ru: "Мальчик (он)",
-                            },
-                            {
-                              k: "female" as const,
-                              uk: "Дівчинка (вона)",
-                              ru: "Девочка (она)",
-                            },
+                            { k: "male" as const, g: "boy" as const, uk: "Хлопчик", ru: "Мальчик" },
+                            { k: "female" as const, g: "girl" as const, uk: "Дівчинка", ru: "Девочка" },
                           ] as const
-                        ).map((g) => (
-                          <button
-                            key={g.k}
-                            type="button"
-                            onClick={() => {
-                              setCompanionGender(g.k);
-                              if (errorField === "companionGender") {
-                                setErrorField(null);
-                                setError(null);
-                              }
-                            }}
-                            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                              companionGender === g.k
-                                ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                                : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
-                            }`}
-                          >
-                            {isUk ? g.uk : g.ru}
-                          </button>
-                        ))}
+                        ).map((g) => {
+                          const active = companionGender === g.k;
+                          return (
+                            <button
+                              key={g.k}
+                              type="button"
+                              onClick={() => {
+                                setCompanionGender(g.k);
+                                if (errorField === "companionGender") {
+                                  setErrorField(null);
+                                  setError(null);
+                                }
+                              }}
+                              className={`flex h-12 items-center justify-center gap-2.5 rounded-xl border px-3 text-sm font-bold transition ${
+                                active
+                                  ? g.g === "girl"
+                                    ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]/80 text-[var(--color-ink)]"
+                                    : "border-[var(--color-sky-ink)] bg-[var(--color-sky-bg)] text-[var(--color-ink)]"
+                                  : "border-[var(--color-rule)] bg-[var(--color-paper)]/45 text-[var(--color-ink-2)]"
+                              }`}
+                            >
+                              <GenderIconBadge gender={g.g} active={active} className="h-7 w-7" />
+                              <span>{isUk ? g.uk : g.ru}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
                 )}
 
-                {/* Family relation + gender ONLY when custom */}
+                {/* Family relation + conditional gender */}
                 {companionType === "family" && (
-                  <div className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                    <div
-                      className={
-                        errorField === "companionRelation"
-                          ? "rounded-xl border border-rose-400/70 bg-rose-500/10 p-2.5 -m-2.5 ring-1 ring-rose-400/40"
-                          : ""
-                      }
-                    >
-                      <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-amber-100">
-                        <span>{isUk ? "Хто з рідних? *" : "Кто из родных? *"}</span>
-                        <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                          {isUk ? "обов'язково" : "обязательно"}
-                        </span>
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <div className="text-xs font-bold text-[var(--color-ink)]">
+                        {isUk ? "Хто з рідних?" : "Кто из родных?"}
+                        <span className="ml-0.5 text-[var(--color-accent)]">*</span>
                       </div>
-                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                         {sbConfig.familyRelations.map((rel) => {
                           const active = familyRelationChoice === rel.slug;
                           return (
@@ -1775,21 +1971,17 @@ export default function CreateStorybookPage() {
                                     ? rel.impliedGender
                                     : null
                                 );
-                                if (
-                                  errorField === "companionRelation" ||
-                                  errorField === "companionGender"
-                                ) {
-                                  setErrorField(null);
-                                  setError(null);
-                                }
+                                setErrorField(null);
+                                setError(null);
                               }}
-                              className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                              className={`flex items-center gap-2.5 rounded-[14px] border px-2.5 py-2 text-left text-xs font-semibold transition ${
                                 active
-                                  ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                                  : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
+                                  ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)] shadow-2xs"
+                                  : "border-[var(--color-rule)] bg-[var(--color-paper)]/40 text-[var(--color-ink-2)] hover:border-[var(--color-butter-border)] hover:bg-[var(--color-surface)]"
                               }`}
                             >
-                              {rel.label[lang]}
+                              <TactileFamilyRelationVisual slug={rel.slug} className="h-7 w-7" />
+                              <span className="min-w-0 leading-tight">{rel.label[lang]}</span>
                             </button>
                           );
                         })}
@@ -1800,89 +1992,64 @@ export default function CreateStorybookPage() {
                               setFamilyRelationChoice("custom");
                               setCompanionGender(null);
                             }
-                            if (errorField === "companionRelation") {
-                              setErrorField(null);
-                              setError(null);
-                            }
                           }}
-                          className={`rounded-xl border border-dashed px-3 py-2 text-xs font-semibold transition ${
+                          className={`flex items-center gap-2.5 rounded-[14px] border border-dashed px-2.5 py-2 text-left text-xs font-semibold transition ${
                             familyRelationChoice === "custom"
-                              ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                              : "border-white/20 bg-white/[0.02] text-slate-300 hover:border-white/35"
+                              ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)]"
+                              : "border-[var(--color-rule)] text-[var(--color-ink-2)] hover:border-[var(--color-butter-border)]"
                           }`}
                         >
-                          {isUk ? "Свій варіант" : "Свой вариант"}
+                          <TactileFamilyRelationVisual slug="custom" className="h-7 w-7" />
+                          <span className="min-w-0 leading-tight">
+                            {isUk ? "Свій варіант" : "Свой вариант"}
+                          </span>
                         </button>
                       </div>
 
                       {familyRelationChoice === "custom" && (
                         <input
                           value={customFamilyRelation}
-                          onChange={(e) => {
-                            setCustomFamilyRelation(e.target.value);
-                            if (errorField === "companionRelation") {
-                              setErrorField(null);
-                              setError(null);
-                            }
-                          }}
+                          onChange={(e) => setCustomFamilyRelation(e.target.value)}
                           placeholder={
-                            isUk
-                              ? "Наприклад: вітчим, мачуха, хрещений, кузина..."
-                              : "Например: отчим, мачеха, крёстный, двоюродная сестра..."
+                            isUk ? "Напр.: хрещений, кузина…" : "Напр.: крёстный, двоюродная сестра…"
                           }
-                          className="mt-2.5 w-full rounded-xl border border-amber-300/40 bg-white/5 px-3.5 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                          className={`${inputClass} h-11 border-[var(--color-rule)] text-sm`}
                         />
                       )}
                     </div>
 
                     {familyNeedsGenderChoice && (
-                      <div
-                        className={
-                          errorField === "companionGender"
-                            ? "rounded-xl border border-rose-400/70 bg-rose-500/10 p-2.5 -m-2.5 ring-1 ring-rose-400/40"
-                            : ""
-                        }
-                      >
-                        <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-amber-100">
-                          <span>{isUk ? "Стать *" : "Пол *"}</span>
-                          <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                            {isUk ? "обов'язково" : "обязательно"}
-                          </span>
+                      <div className="space-y-2">
+                        <div className="text-xs font-bold text-[var(--color-ink)]">
+                          {isUk ? "Стать" : "Пол"}
+                          <span className="ml-0.5 text-[var(--color-accent)]">*</span>
                         </div>
                         <div className="grid grid-cols-2 gap-2.5">
                           {(
                             [
-                              {
-                                k: "male" as const,
-                                uk: "Чоловіча (він)",
-                                ru: "Мужской (он)",
-                              },
-                              {
-                                k: "female" as const,
-                                uk: "Жіноча (вона)",
-                                ru: "Женский (она)",
-                              },
+                              { k: "male" as const, g: "boy" as const, uk: "Чоловіча", ru: "Мужской" },
+                              { k: "female" as const, g: "girl" as const, uk: "Жіноча", ru: "Женский" },
                             ] as const
-                          ).map((g) => (
-                            <button
-                              key={g.k}
-                              type="button"
-                              onClick={() => {
-                                setCompanionGender(g.k);
-                                if (errorField === "companionGender") {
-                                  setErrorField(null);
-                                  setError(null);
-                                }
-                              }}
-                              className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                                companionGender === g.k
-                                  ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                                  : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
-                              }`}
-                            >
-                              {isUk ? g.uk : g.ru}
-                            </button>
-                          ))}
+                          ).map((g) => {
+                            const active = companionGender === g.k;
+                            return (
+                              <button
+                                key={g.k}
+                                type="button"
+                                onClick={() => setCompanionGender(g.k)}
+                                className={`flex h-12 items-center justify-center gap-2.5 rounded-xl border px-3 text-sm font-bold transition ${
+                                  active
+                                    ? g.g === "girl"
+                                      ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]/80 text-[var(--color-ink)]"
+                                      : "border-[var(--color-sky-ink)] bg-[var(--color-sky-bg)] text-[var(--color-ink)]"
+                                    : "border-[var(--color-rule)] bg-[var(--color-paper)]/45 text-[var(--color-ink-2)]"
+                                }`}
+                              >
+                                <GenderIconBadge gender={g.g} active={active} className="h-7 w-7" />
+                                <span>{isUk ? g.uk : g.ru}</span>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -1891,45 +2058,41 @@ export default function CreateStorybookPage() {
 
                 {/* Friend gender */}
                 {companionType === "friend" && (
-                  <div
-                    className={`rounded-2xl border p-4 ${
-                      errorField === "companionGender"
-                        ? "border-rose-400/70 bg-rose-500/10 ring-1 ring-rose-400/40"
-                        : "border-white/10 bg-white/[0.03]"
-                    }`}
-                  >
-                    <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-amber-100">
-                      <span>{isUk ? "Стать друга / подруги *" : "Пол друга / подруги *"}</span>
-                      <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                        {isUk ? "обов'язково" : "обязательно"}
-                      </span>
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold text-[var(--color-ink)]">
+                      {isUk ? "Стать друга / подруги" : "Пол друга / подруги"}
+                      <span className="ml-0.5 text-[var(--color-accent)]">*</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
                       {(
                         [
-                          { k: "male" as const, uk: "Хлопчик (він)", ru: "Мальчик (он)" },
-                          { k: "female" as const, uk: "Дівчинка (вона)", ru: "Девочка (она)" },
+                          { k: "male" as const, g: "boy" as const, uk: "Хлопчик", ru: "Мальчик" },
+                          { k: "female" as const, g: "girl" as const, uk: "Дівчинка", ru: "Девочка" },
                         ] as const
-                      ).map((g) => (
-                        <button
-                          key={g.k}
-                          type="button"
-                          onClick={() => {
-                            setCompanionGender(g.k);
-                            if (errorField === "companionGender") {
+                      ).map((g) => {
+                        const active = companionGender === g.k;
+                        return (
+                          <button
+                            key={g.k}
+                            type="button"
+                            onClick={() => {
+                              setCompanionGender(g.k);
                               setErrorField(null);
                               setError(null);
-                            }
-                          }}
-                          className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                            companionGender === g.k
-                              ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                              : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
-                          }`}
-                        >
-                          {isUk ? g.uk : g.ru}
-                        </button>
-                      ))}
+                            }}
+                            className={`flex h-12 items-center justify-center gap-2.5 rounded-xl border px-3 text-sm font-bold transition ${
+                              active
+                                ? g.g === "girl"
+                                  ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]/80 text-[var(--color-ink)]"
+                                  : "border-[var(--color-sky-ink)] bg-[var(--color-sky-bg)] text-[var(--color-ink)]"
+                                : "border-[var(--color-rule)] bg-[var(--color-paper)]/45 text-[var(--color-ink-2)]"
+                            }`}
+                          >
+                            <GenderIconBadge gender={g.g} active={active} className="h-7 w-7" />
+                            <span>{isUk ? g.uk : g.ru}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -1939,10 +2102,10 @@ export default function CreateStorybookPage() {
                   onChange={(e) => setCompanionName(e.target.value)}
                   placeholder={
                     isUk
-                      ? "Ім'я (напр. Рекс або тато Сергій)"
-                      : "Имя (напр. Рекс или папа Сергей)"
+                      ? "Ім'я (напр.: Рекс або тато Сергій)"
+                      : "Имя (напр.: Рекс или папа Сергей)"
                   }
-                  className="w-full rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm text-white"
+                  className={`${inputClass} h-11 border-[var(--color-rule)] text-sm`}
                 />
                 <textarea
                   rows={2}
@@ -1950,26 +2113,35 @@ export default function CreateStorybookPage() {
                   onChange={(e) => setCompanionDescription(e.target.value)}
                   placeholder={
                     isUk
-                      ? "Зовнішність і характер у 1–2 реченнях"
-                      : "Внешность и характер в 1–2 предложениях"
+                      ? "Зовнішність і характер у 1–2 реченнях (опц.)"
+                      : "Внешность и характер в 1–2 предложениях (опц.)"
                   }
-                  className="w-full rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm text-white"
+                  className="w-full rounded-[14px] border border-[var(--color-rule)] bg-[var(--color-paper)]/45 px-4 py-2.5 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)]/70 focus:border-[var(--color-butter-ink)] focus:bg-[var(--color-surface)] focus:outline-none"
                 />
 
                 {companionType === "friend" ? (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-300/25 bg-amber-400/5 p-3.5 text-xs text-amber-200">
-                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-[var(--color-butter-border)] bg-[var(--color-butter-bg)]/65 p-3.5 text-xs leading-relaxed text-[var(--color-ink-2)]">
+                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-butter-ink)]" />
                     <span>
                       {isUk
-                        ? "З міркувань захисту персональних даних (ЗУ «Про захист персональних даних» / GDPR) для друга дозволено лише текстовий опис — фото можна завантажувати тільки для своєї сім'ї або улюбленця."
-                        : "По соображениям защиты персональных данных (GDPR / защита данных детей) для друга доступно только текстовое описание — фото можно загружать только для своей семьи или питомца."}
+                        ? "З міркувань захисту персональних даних для друга доступний лише текстовий опис — фото можна завантажувати тільки для своєї сім'ї або улюбленця."
+                        : "По соображениям защиты персональных данных для друга доступно только текстовое описание — фото можно загружать только для своей семьи или питомца."}
                     </span>
                   </div>
                 ) : (
                   <div className="space-y-3">
+                    <input
+                      ref={companionFileRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) =>
+                        void handlePhotoUpload(e.target.files?.[0], "companion")
+                      }
+                    />
                     <div className="flex flex-wrap items-center gap-3">
                       {companionPreviewUrl && (
-                        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-amber-300/40">
+                        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[var(--color-rule)]">
                           <img
                             src={companionPreviewUrl}
                             alt="Companion preview"
@@ -1979,39 +2151,35 @@ export default function CreateStorybookPage() {
                             type="button"
                             onClick={clearCompanionPhoto}
                             aria-label={isUk ? "Видалити фото" : "Удалить фото"}
-                            className="icon-button absolute right-0.5 top-0.5 rounded-full bg-black/70 p-0.5 text-white hover:bg-rose-600"
+                            className="absolute right-0.5 top-0.5 rounded-full bg-[var(--color-ink)]/75 p-0.5 text-white hover:bg-rose-600"
                           >
                             <X className="h-3 w-3" />
                           </button>
                         </div>
                       )}
-                      <label className="site-button inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-300/35 bg-amber-400/15 px-4 py-2 text-xs font-semibold text-amber-200">
+                      <button
+                        type="button"
+                        onClick={() => companionFileRef.current?.click()}
+                        className="btn-secondary h-10 px-4 text-xs"
+                      >
                         {uploadingCompanion ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <Upload className="h-4 w-4" />
+                          <Upload className="h-3.5 w-3.5 text-[var(--color-butter-ink)]" />
                         )}
                         {companionPhotoName ||
                           (isUk
                             ? "Фото сім'ї / улюбленця (опц.)"
                             : "Фото семьи / питомца (опц.)")}
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          className="hidden"
-                          onChange={(e) =>
-                            void handlePhotoUpload(e.target.files?.[0], "companion")
-                          }
-                        />
-                      </label>
+                      </button>
                     </div>
 
                     {companionType === "family" && companionPhotoUploadId && (
                       <label
-                        className={`flex items-start gap-2.5 rounded-xl p-2.5 text-xs transition ${
+                        className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border p-3 text-xs leading-relaxed transition ${
                           errorField === "companionConsent"
-                            ? "border border-rose-400/70 bg-rose-500/10 text-rose-100"
-                            : "border border-white/10 bg-white/[0.03] text-slate-200"
+                            ? "border-rose-400 bg-rose-50/75 text-rose-900"
+                            : "border-[var(--color-rule)] bg-[var(--color-paper)]/50 text-[var(--color-ink-2)]"
                         }`}
                       >
                         <input
@@ -2024,12 +2192,12 @@ export default function CreateStorybookPage() {
                               setError(null);
                             }
                           }}
-                          className="mt-0.5"
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--color-accent)]"
                         />
                         <span>
                           {isUk
-                            ? "Підтверджую, що член сім'ї дав згоду на тимчасову обробку свого фото для створення ілюстрацій казки (фото видаляється одразу після генерації)."
-                            : "Подтверждаю, что член семьи дал согласие на временную обработку его фото для создания иллюстраций сказки (фото удаляется сразу после генерации)."}
+                            ? "Підтверджую згоду члена сім'ї на тимчасову обробку фото (видаляється одразу після генерації)."
+                            : "Подтверждаю согласие члена семьи на временную обработку фото (удаляется сразу после генерации)."}
                         </span>
                       </label>
                     )}
@@ -2038,64 +2206,56 @@ export default function CreateStorybookPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+            <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:items-center">
               <button
                 type="button"
-                onClick={() => setStep(3)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300"
+                onClick={() => goStep(4)}
+                className="btn-secondary h-[50px] w-full px-5 text-sm sm:w-auto"
               >
                 <ArrowLeft className="h-4 w-4" />
-                {isUk ? "Назад" : "Назад"}
+                <span>{isUk ? "Назад" : "Назад"}</span>
               </button>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={skipStep4}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-300 hover:bg-white/10"
-                >
-                  {isUk ? "Пропустити крок" : "Пропустить шаг"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (companionType === "none") {
-                      setError(
-                        isUk
-                          ? "Оберіть супутника (улюбленця, рідних чи друга) або натисніть «Пропустити крок»."
-                          : "Выберите спутника (питомца, родных или друга) или нажмите «Пропустить шаг»."
-                      );
-                      return;
-                    }
-                    if (!validateStep4()) return;
-                    setStep(5);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-3 text-sm font-bold text-[#0b1020]"
-                >
-                  {isUk ? "Далі: іграшка й присвята" : "Далее: игрушка и посвящение"}
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
+
+              <button
+                type="button"
+                onClick={skipStep5}
+                className="inline-flex h-[50px] w-full items-center justify-center rounded-full border-[1.5px] border-[var(--color-butter-border)] bg-[var(--color-butter-bg)] px-5 text-sm font-semibold text-[var(--color-butter-ink)] transition hover:-translate-y-[1.5px] hover:border-[var(--color-butter-ink)] hover:bg-[#F5E6BE] sm:w-auto"
+              >
+                {isUk ? "Пропустити крок" : "Пропустить шаг"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (companionType === "none") {
+                    setError(
+                      isUk
+                        ? "Оберіть супутника або натисніть «Пропустити крок»."
+                        : "Выберите спутника или нажмите «Пропустить шаг»."
+                    );
+                    return;
+                  }
+                  if (!validateStep5()) return;
+                  goStep(6);
+                }}
+                className="btn-primary h-[50px] w-full px-6 text-sm sm:flex-1"
+              >
+                <span>{isUk ? "Далі: іграшка й присвята" : "Далее: игрушка и посвящение"}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
           </div>
         )}
 
-        {/* STEP 5 (Optional): Favorite Toy + Dedication */}
-        {step === 5 && (
+        {/* ================================================================ */}
+        {/* STEP 6 (OPTIONAL): FAVORITE TOY + DEDICATION                     */}
+        {/* ================================================================ */}
+        {step === 6 && (
           <div className="space-y-5">
-            <h2 className="font-serif-book text-xl font-bold text-amber-100">
-              {isUk
-                ? "Крок 5 (опціонально). Улюблена іграшка та присвята"
-                : "Шаг 5 (опционально). Любимая игрушка и посвящение"}
-            </h2>
-
-            <div className="space-y-3">
-              <SectionHeading
-                title={
-                  isUk
-                    ? "Улюблена іграшка або предмет (опціонально)"
-                    : "Любимая игрушка или предмет (опционально)"
-                }
-              />
+            <div className="space-y-2.5">
+              <label className="block text-sm font-semibold text-[var(--color-ink)]">
+                {isUk ? "Улюблена іграшка або предмет" : "Любимая игрушка или предмет"}
+              </label>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 <button
                   type="button"
@@ -2103,19 +2263,14 @@ export default function CreateStorybookPage() {
                     setToyChoice("none");
                     setFavoriteToy("");
                   }}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                  className={`flex flex-col items-center justify-center gap-2 rounded-[16px] border p-3.5 text-center text-xs font-bold transition ${
                     toyChoice === "none"
-                      ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                      : "border-white/15 bg-white/5 text-slate-300 hover:border-white/30"
+                      ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)] ring-1 ring-[var(--color-butter-ink)]/20"
+                      : "border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink-2)] hover:-translate-y-0.5 hover:border-[var(--color-butter-border)]"
                   }`}
                 >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Ban className="h-3.5 w-3.5 text-amber-300" />
-                    {isUk ? "Без предмета" : "Без предмета"}
-                  </span>
-                  <span className="text-[10px] font-normal text-slate-400">
-                    {isUk ? "за замовчуванням" : "по умолчанию"}
-                  </span>
+                  <TactileToyPresetVisual kind="none" className="h-10 w-10" />
+                  <span className="leading-snug">{isUk ? "Без предмета" : "Без предмета"}</span>
                 </button>
 
                 {sbConfig.toyPresets.map((tp) => {
@@ -2134,13 +2289,14 @@ export default function CreateStorybookPage() {
                           setFavoriteToy(val);
                         }
                       }}
-                      className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                      className={`flex flex-col items-center justify-center gap-2 rounded-[16px] border p-3.5 text-center text-xs font-semibold transition ${
                         active
-                          ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                          : "border-white/15 bg-white/5 text-slate-300 hover:border-white/30"
+                          ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)] ring-1 ring-[var(--color-butter-ink)]/20"
+                          : "border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink-2)] hover:-translate-y-0.5 hover:border-[var(--color-butter-border)]"
                       }`}
                     >
-                      {val}
+                      <TactileToyPresetVisual label={val} className="h-10 w-10" />
+                      <span className="leading-snug">{val}</span>
                     </button>
                   );
                 })}
@@ -2159,14 +2315,14 @@ export default function CreateStorybookPage() {
                       }
                     }
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed px-3 py-2.5 text-xs font-semibold transition ${
+                  className={`flex flex-col items-center justify-center gap-2 rounded-[16px] border border-dashed p-3.5 text-center text-xs font-semibold transition ${
                     toyChoice === "custom"
-                      ? "border-amber-400 bg-amber-400/20 text-amber-100"
-                      : "border-white/20 bg-white/[0.02] text-slate-300 hover:border-white/35"
+                      ? "border-[var(--color-butter-ink)] bg-[var(--color-butter-bg)] text-[var(--color-ink)] ring-1 ring-[var(--color-butter-ink)]/20"
+                      : "border-[var(--color-rule)] bg-[var(--color-surface)]/75 text-[var(--color-ink-2)] hover:-translate-y-0.5 hover:border-[var(--color-butter-border)]"
                   }`}
                 >
-                  <Pencil className="h-3.5 w-3.5 text-amber-300" />
-                  {isUk ? "Свій предмет" : "Свой предмет"}
+                  <TactileToyPresetVisual kind="custom" className="h-10 w-10" />
+                  <span className="leading-snug">{isUk ? "Свій предмет" : "Свой предмет"}</span>
                 </button>
               </div>
 
@@ -2176,22 +2332,20 @@ export default function CreateStorybookPage() {
                   onChange={(e) => setFavoriteToy(e.target.value)}
                   placeholder={
                     isUk
-                      ? "Введіть свій предмет (напр.: плюшевий жираф у синьому светрі)"
-                      : "Введите свой предмет (напр.: плюшевый жираф в синем свитере)"
+                      ? "Напр.: плюшевий жираф у синьому светрі"
+                      : "Напр.: плюшевый жираф в синем свитере"
                   }
-                  className="w-full rounded-xl border border-amber-300/40 bg-white/5 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  className={`${inputClass} border-[var(--color-rule)] focus:border-[var(--color-butter-ink)]`}
                 />
               )}
             </div>
 
-            <div>
-              <SectionHeading
-                title={
-                  isUk
-                    ? "Присвята на титульній сторінці"
-                    : "Посвящение на титульной странице"
-                }
-              />
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold text-[var(--color-ink)]">
+                {isUk
+                  ? "Присвята на титульній сторінці (опціонально)"
+                  : "Посвящение на титульной странице (опционально)"}
+              </label>
               <textarea
                 rows={2}
                 value={dedication}
@@ -2201,20 +2355,21 @@ export default function CreateStorybookPage() {
                     ? "Напр.: Любому Михайлику на шостий день народження від мами й тата!"
                     : "Напр.: Любимому Артёму на шестой день рождения от мамы и папы!"
                 }
-                className="w-full rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm text-white"
+                className="w-full rounded-[14px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-4 py-3 text-[15px] leading-relaxed text-[var(--color-ink)] placeholder:text-[var(--color-muted)]/70 shadow-[0_2px_8px_-6px_rgba(36,29,24,0.14)] focus:border-[var(--color-butter-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-butter-ink)]/15"
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-              <button
-                type="button"
-                onClick={() => setStep(4)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                {isUk ? "Назад" : "Назад"}
-              </button>
-              <div className="flex flex-wrap items-center gap-2.5">
+            <div className="space-y-3 pt-1">
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+                <button
+                  type="button"
+                  onClick={() => goStep(5)}
+                  className="btn-secondary h-[52px] w-full px-5 text-sm sm:w-auto"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>{isUk ? "Назад" : "Назад"}</span>
+                </button>
+
                 <button
                   type="button"
                   disabled={submitting}
@@ -2224,26 +2379,40 @@ export default function CreateStorybookPage() {
                     setDedication("");
                     void handleCreateStorybook(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-300 hover:bg-white/10 disabled:opacity-50"
+                  className="inline-flex h-[52px] w-full items-center justify-center rounded-full border-[1.5px] border-[var(--color-butter-border)] bg-[var(--color-butter-bg)] px-5 text-sm font-semibold text-[var(--color-butter-ink)] transition hover:-translate-y-[1.5px] hover:border-[var(--color-butter-ink)] hover:bg-[#F5E6BE] sm:w-auto disabled:opacity-50"
                 >
                   {isUk ? "Пропустити крок" : "Пропустить шаг"}
                 </button>
+
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleCreateStorybook(false)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-amber-500 px-6 py-3 text-sm font-bold text-[#0b1020] shadow-lg shadow-amber-500/20 disabled:opacity-50"
+                  className="btn-primary h-[52px] w-full px-6 text-[15px] sm:flex-1 disabled:opacity-55"
                 >
                   {submitting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4.5 w-4.5 animate-spin" />
                   ) : (
-                    <Sparkles className="h-4 w-4" />
+                    <Sparkles className="h-4.5 w-4.5" />
                   )}
-                  {isUk
-                    ? `Створити казку · ${getStorybookPrice(pageCount)} ₴`
-                    : `Создать сказку · ${getStorybookPrice(pageCount)} ₴`}
+                  <span>
+                    {submitting
+                      ? isUk
+                        ? "Створюємо прев'ю…"
+                        : "Создаём превью…"
+                      : isUk
+                      ? "Створити безкоштовне прев'ю"
+                      : "Создать бесплатное превью"}
+                  </span>
+                  {!submitting && <ArrowRight className="h-4.5 w-4.5" />}
                 </button>
               </div>
+
+              <p className="text-center text-xs text-[var(--color-muted)]">
+                {isUk
+                  ? `Прев'ю безкоштовне · після перегляду повна казка коштує ${currentPrice} ₴`
+                  : `Превью бесплатно · после просмотра полная сказка стоит ${currentPrice} ₴`}
+              </p>
             </div>
           </div>
         )}
