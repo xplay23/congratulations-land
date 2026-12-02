@@ -2,6 +2,7 @@ import { parsePhotoSourceUrl } from "@/lib/photo-source";
 import { slugFromTitle } from "engine/lib/slug";
 import type { CollectionConfig } from "payload";
 import { invalidateCmsContentCache } from "@/lib/cms-cache";
+import { readShowcaseSource } from "@/lib/storybook/showcase-source";
 
 const showcasePaths = [
   "/", "/ru", "/svyatyj-mykolaj", "/ru/svyatyj-mykolaj",
@@ -172,6 +173,20 @@ export const Showcases: CollectionConfig = {
             en: "Use first PDF page as poster",
           },
           admin: { condition: (data) => data.kind === "storybook_pdf" },
+        },
+        {
+          name: "storybookSource",
+          type: "json",
+          label: { ru: "Исходники разворотов", en: "Storybook spread source" },
+          admin: {
+            condition: (data) => data.kind === "storybook_pdf",
+            description: {
+              ru: "Для разворотов укажите coverImage и массив pages с полями heading, text, image. Оставьте поле пустым для просмотра PDF.",
+              en: "For illustrated spreads, provide coverImage and a pages array with heading, text, and image. Leave blank for the PDF viewer.",
+            },
+          },
+          validate: (value) =>
+            value == null || Boolean(readShowcaseSource(value)) || "Проверьте обложку и данные страниц.",
         },
       ],
     },

@@ -14,6 +14,7 @@ import {
 import { useLanguage } from "@/components/LanguageContext";
 import { ART_STYLE_META, LAYOUT_META } from "@/lib/i18n";
 import { DEMO_STORYBOOKS, type DemoStorybookItem } from "@/lib/site-content";
+import { StorybookPdfPreview } from "@/components/StorybookPdfPreview";
 
 export function StorybookShowcaseReader({
   showOrderCta = true,
@@ -61,8 +62,11 @@ export function StorybookShowcaseReader({
   ];
 
   const currentSlide = slides[Math.min(pageIdx, slides.length - 1)] ?? slides[0];
+  const hasSpreads = book.pages.length > 0;
+  const pdfPreview = <StorybookPdfPreview book={book} openLabel={isUk ? "Відкрити PDF" : "Открыть PDF"} />;
 
   if (compact) {
+    if (!hasSpreads) return pdfPreview;
     return (
       <div className="space-y-4 rounded-3xl border border-[var(--color-butter-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -174,6 +178,7 @@ export function StorybookShowcaseReader({
         </div>
       </div>
 
+      {hasSpreads && <>
       {/* Book Meta Bar */}
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
         <span className="rounded-full bg-[var(--color-butter-bg)] px-3 py-1 font-semibold text-[var(--color-butter-ink)]">
@@ -279,6 +284,8 @@ export function StorybookShowcaseReader({
         </div>
       </div>
 
+      </>}
+      {!hasSpreads && <div className="mt-5">{pdfPreview}</div>}
       {/* Bottom Action Row */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <a

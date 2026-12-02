@@ -44,6 +44,7 @@ import {
   IconStorybook,
 } from "@/components/TactileIcons";
 import { DEMO_STORYBOOKS } from "@/lib/site-content";
+import { StorybookPdfPreview } from "@/components/StorybookPdfPreview";
 import type {
   CmsBlogPostItem,
   CmsServiceItem,
@@ -176,7 +177,9 @@ export function StorybookServiceLanding({
   }, [lang, books]);
 
   const activeBook = books.find((b) => b.id === selectedBookId) ?? books[0];
-  const heroBook = books.find((b) => b.lang === lang) ?? books[0];
+  const heroBook = books.find((b) => b.lang === lang && b.pages.length > 0)
+    ?? DEMO_STORYBOOKS.find((b) => b.lang === lang)
+    ?? DEMO_STORYBOOKS[0];
 
   const bookSlides = [
     {
@@ -400,25 +403,27 @@ export function StorybookServiceLanding({
                         : "border-[var(--color-butter-border)] bg-[var(--color-surface)]/65 hover:border-[var(--color-butter-ink)]/60 hover:bg-[var(--color-surface)]"
                     }`}
                   >
-                    <img
+                    {book.coverImage ? <img
                       src={book.coverImage}
                       alt={book.title}
                       className="h-14 w-11 shrink-0 rounded-lg object-cover shadow-xs"
-                    />
+                    /> : <FileText className="h-14 w-11 shrink-0 p-2 text-[var(--color-butter-ink)]" aria-hidden="true" />}
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--color-butter-ink)]">
                         <span>{book.lang === "uk" ? "UA" : "RU"}</span>
                         <span className="text-[var(--color-butter-border)]">/</span>
                         <span className="font-semibold normal-case tracking-normal text-[var(--color-muted)]">
-                          {book.pages.length} {isUk ? "стор." : "стр."}
+                          {book.pages.length ? `${book.pages.length} ${isUk ? "стор." : "стр."}` : "PDF"}
                         </span>
                       </div>
                       <div className="font-display truncate text-sm font-extrabold text-[var(--color-ink)]">
                         {book.title}
                       </div>
-                      <div className="truncate text-xs text-[var(--color-ink-2)]">
-                        {book.childName}, {book.ageGroup} {isUk ? "р." : "л."}
-                      </div>
+                      {book.childName && (
+                        <div className="truncate text-xs text-[var(--color-ink-2)]">
+                          {book.childName}{book.ageGroup && `, ${book.ageGroup} ${isUk ? "р." : "л."}`}
+                        </div>
+                      )}
                     </div>
                   </button>
                 );
@@ -430,13 +435,13 @@ export function StorybookServiceLanding({
         {/* Editorial Book Colophon / Passport Ribbon (centered, hugs dynamic content width & fades at edges) */}
         <div className="relative left-1/2 flex w-[100vw] -translate-x-1/2 justify-center px-4">
           <dl className="colophon-ribbon flex w-fit max-w-full flex-wrap items-center justify-center gap-x-6 gap-y-2 px-8 py-3 text-xs sm:px-14 sm:text-sm">
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
+            {activeBook.childName && <div className="flex items-center gap-1.5 whitespace-nowrap">
               <User className="h-3.5 w-3.5 shrink-0 text-[var(--color-butter-ink)]" aria-hidden="true" />
               <dt className="text-[var(--color-muted)]">{isUk ? "Герой:" : "Герой:"}</dt>
               <dd className="font-semibold text-[var(--color-ink)]">
-                {activeBook.childName} ({activeBook.ageGroup} {isUk ? "р." : "л."})
+                {activeBook.childName}{activeBook.ageGroup && ` (${activeBook.ageGroup} ${isUk ? "р." : "л."})`}
               </dd>
-            </div>
+            </div>}
             {styleLabel && (
               <div className="flex items-center gap-1.5 whitespace-nowrap">
                 <Palette className="h-3.5 w-3.5 shrink-0 text-[var(--color-butter-ink)]" aria-hidden="true" />
@@ -451,13 +456,13 @@ export function StorybookServiceLanding({
                 <dd className="font-semibold text-[var(--color-ink)]">{layoutLabel}</dd>
               </div>
             )}
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
+            {activeBook.pages.length > 0 && <div className="flex items-center gap-1.5 whitespace-nowrap">
               <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--color-butter-ink)]" aria-hidden="true" />
               <dt className="text-[var(--color-muted)]">{isUk ? "Обсяг:" : "Объём:"}</dt>
               <dd className="font-semibold text-[var(--color-ink)]">
                 {activeBook.pages.length} {isUk ? "стор. + обкладинка" : "стр. + обложка"}
               </dd>
-            </div>
+            </div>}
             {activeBook.companionLabel && (
               <div className="flex items-center gap-1.5 whitespace-nowrap">
                 <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--color-sage-ink)]" aria-hidden="true" />
@@ -471,7 +476,9 @@ export function StorybookServiceLanding({
         </div>
 
         {/* ONE single frameless Open Book Spread (zero nested boxes) */}
-        <div className="overflow-hidden rounded-[30px] border border-[var(--color-butter-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card-hover)]">
+        {activeBook.pages.length === 0 ? (
+          <StorybookPdfPreview book={activeBook} openLabel={isUk ? "Відкрити PDF" : "Открыть PDF"} />
+        ) : <div className="overflow-hidden rounded-[30px] border border-[var(--color-butter-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card-hover)]">
           <div className="grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
             {/* Left page: full-bleed edge-to-edge illustration */}
             <div className="relative aspect-[4/3] overflow-hidden bg-[var(--color-paper-2)] lg:aspect-auto lg:h-full lg:min-h-[500px]">
@@ -590,6 +597,7 @@ export function StorybookServiceLanding({
           </div>
         </div>
 
+        }
         {/* Bottom action bar aligned cleanly on the wave band */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <p className="text-xs leading-relaxed text-[var(--color-ink-2)] sm:text-sm">

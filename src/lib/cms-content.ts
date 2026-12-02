@@ -13,6 +13,7 @@ import {
   type DemoVideoItem,
 } from "@/lib/site-content";
 import { getStorybookRuntimeConfig } from "@/lib/storybook/config";
+import { readShowcaseSource, showcaseMediaUrl } from "@/lib/storybook/showcase-source";
 import type { ArtStyle, Lang, LayoutMode, ServiceId } from "@/lib/types";
 
 export interface CmsPricingTier {
@@ -1464,43 +1465,48 @@ export async function getCmsShowcases(
             videoUrl: mediaUrl,
             posterUrl: posterUrl || "/samples/video-nikolai/poster.jpg",
           });
-        } else if (kind === "storybook_pdf" && mediaUrl) {
-          const staticSb =
-            DEMO_STORYBOOKS.find((s) => s.lang === demoLang) ??
-            DEMO_STORYBOOKS[0];
-          const titleBi = pickBi(doc.title, staticSb.title, staticSb.title);
+        } else if (kind === "storybook_pdf" && showcaseMediaUrl(mediaUrl)) {
+          const upload = doc.mediaFile as { filename?: unknown; mimeType?: unknown } | undefined;
+          const filename = asString(upload?.filename);
+          const pdfUrl = upload?.mimeType === "application/pdf" && /\.pdf$/i.test(filename)
+            ? `/api/media/file/${encodeURIComponent(filename)}`
+            : showcaseMediaUrl(mediaUrl);
+          const staticSb = DEMO_STORYBOOKS.find((s) => s.pdfUrl === pdfUrl);
+          const source = readShowcaseSource(doc.storybookSource);
+          const titleBi = pickBi(doc.title, staticSb?.title, staticSb?.title);
           const subtitleBi = pickBi(
             doc.subtitle,
-            staticSb.subtitle,
-            staticSb.subtitle
+            staticSb?.subtitle,
+            staticSb?.subtitle
           );
           const sbConfig = await getStorybookRuntimeConfig().catch(() => null);
-          const artStyleSlug = asString(doc.artStyle, staticSb.artStyle) as ArtStyle;
-          const layoutModeVal = asString(doc.layoutMode, staticSb.layoutMode) as LayoutMode;
+          const artStyleSlug = asString(doc.artStyle, staticSb?.artStyle) as ArtStyle;
+          const layoutModeVal = asString(doc.layoutMode, staticSb?.layoutMode) as LayoutMode;
           const styleMatch = sbConfig?.styles.find((s) => s.slug === artStyleSlug);
           const layoutMatch = sbConfig?.layouts.find((l) => l.code === layoutModeVal);
+          const firstPagePosterUrl = doc.usePdfFirstPage === true && pdfUrl.startsWith("/")
+            ? `/api/showcases/${doc.id}/poster`
+            : undefined;
 
           storybooks.push({
             id: String(doc.id),
-            orderId: staticSb.orderId,
+            orderId: staticSb?.orderId ?? "",
             lang: demoLang,
-            badge: pickBi(doc.badge, staticSb.badge.uk, staticSb.badge.ru),
+            badge: pickBi(doc.badge, staticSb?.badge.uk, staticSb?.badge.ru),
             title: titleBi[locale] || titleBi[demoLang],
             subtitle: subtitleBi[locale] || subtitleBi[demoLang],
-            childName: asString(doc.recipientName, staticSb.childName),
-            ageGroup: asString(doc.age, staticSb.ageGroup),
+            childName: asString(doc.recipientName, staticSb?.childName),
+            ageGroup: asString(doc.age, staticSb?.ageGroup),
             artStyle: artStyleSlug,
             artStyleLabel: styleMatch ? styleMatch.title : undefined,
             layoutMode: layoutModeVal,
             layoutLabel: layoutMatch ? layoutMatch.label : undefined,
             companionLabel:
-              asString(doc.companionLabel) || staticSb.companionLabel,
-            coverImage: posterUrl || staticSb.coverImage,
-            firstPagePosterUrl: doc.usePdfFirstPage === true
-              ? `/api/showcases/${doc.id}/poster`
-              : undefined,
-            pdfUrl: mediaUrl,
-            pages: staticSb.pages,
+              asString(doc.companionLabel) || staticSb?.companionLabel,
+            coverImage: source?.coverImage || showcaseMediaUrl(posterUrl) || staticSb?.coverImage || firstPagePosterUrl || "",
+            firstPagePosterUrl,
+            pdfUrl,
+            pages: source?.pages ?? staticSb?.pages ?? [],
           });
         }
       }

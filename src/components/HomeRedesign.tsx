@@ -53,6 +53,7 @@ import {
   IconVoiceName,
 } from "@/components/TactileIcons";
 import { DEMO_STORYBOOKS, DEMO_VIDEOS, type BilingualText } from "@/lib/site-content";
+import { StorybookPdfPreview } from "@/components/StorybookPdfPreview";
 import type {
   CmsBlock,
   CmsBlogPostItem,
@@ -472,14 +473,11 @@ export function HomeRedesign({
                       alt={isUk ? "Обкладинка іменної казки" : "Обложка именной сказки"}
                       className="aspect-[4/5] w-full rounded-xl object-cover transition duration-300 group-hover:scale-[1.03]"
                     />
-                    <img
-                      src={
-                        featuredBook.pages[0]?.image ||
-                        (isUk ? "/samples/storybooks/uk/page_1.jpg" : "/samples/storybooks/ru/page_1.jpg")
-                      }
+                    {featuredBook.pages[0] && <img
+                      src={featuredBook.pages[0].image}
                       alt={isUk ? "Розворот іменної казки" : "Разворот именной сказки"}
                       className="aspect-[4/5] w-full rounded-xl object-cover transition duration-300 group-hover:scale-[1.03]"
-                    />
+                    />}
                   </div>
                 )}
                 <div className="space-y-1.5">
@@ -856,7 +854,9 @@ export function HomeRedesign({
           </div>
 
           {/* ONE single clean Open Book Spread — full-bleed left art, textured right page */}
-          <div className="overflow-hidden rounded-[30px] border border-[var(--color-butter-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
+          {featuredBook.pages.length === 0 ? (
+            <StorybookPdfPreview book={featuredBook} openLabel={isUk ? "Відкрити PDF" : "Открыть PDF"} />
+          ) : <div className="overflow-hidden rounded-[30px] border border-[var(--color-butter-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
             <div className="grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
               <div className="relative aspect-[4/3] overflow-hidden bg-[var(--color-paper-2)] lg:aspect-auto lg:h-full lg:min-h-[480px]">
                 <img
@@ -963,6 +963,7 @@ export function HomeRedesign({
             </div>
           </div>
 
+          }
           {/* 6 Bare Art-Style Prints + Visual 2-Layout Strip */}
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
