@@ -19,7 +19,7 @@ import { UI_TEXT } from "@/lib/i18n";
 import type { CmsNavItem, CmsSiteShell } from "@/lib/cms-content";
 
 function NavIcon({ icon }: { icon: CmsNavItem["icon"] }) {
-  const cls = "h-4 w-4 text-amber-300";
+  const cls = "h-4 w-4 text-[var(--color-accent)]";
   if (icon === "video") return <Video className={cls} />;
   if (icon === "book") return <BookOpen className={cls} />;
   if (icon === "orders") return <FolderHeart className={cls} />;
@@ -33,9 +33,17 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
   const { lang, setLang, l } = useLanguage();
   const { pricing } = usePricing();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   const t = UI_TEXT[lang];
   const isUk = lang === "uk";
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -50,44 +58,54 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
+  const defaultItems: CmsNavItem[] = [
+    {
+      label: isUk ? "Подарунки" : "Подарки",
+      href: "/#gifts",
+      icon: "none",
+      children: [
+        {
+          label: isUk ? "Відео від Святого Миколая" : "Видео от Святого Николая",
+          href: "/svyatyj-mykolaj",
+          icon: "video",
+          serviceKey: "video",
+        },
+        {
+          label: isUk ? "Іменна казка PDF" : "Именная сказка PDF",
+          href: "/kazka",
+          icon: "book",
+          serviceKey: "storybook",
+        },
+        {
+          label: isUk ? "Оживлення фото" : "Оживление фото",
+          href: "/ozhyvyty-foto",
+          icon: "sparkles",
+          serviceKey: "photo_animation",
+        },
+      ],
+    },
+    { label: isUk ? "Ціни" : "Цены", href: "/tsiny", icon: "none" },
+    { label: "Блог", href: "/blog", icon: "none" },
+    {
+      label: isUk ? "Мої замовлення" : "Мои заказы",
+      href: "/my-orders",
+      icon: "orders",
+    },
+  ];
+
   const rawItems: CmsNavItem[] =
-    shell?.headerItems && shell.headerItems.length > 0
-      ? shell.headerItems
-      : [
-          { label: t.navHome, href: "/", icon: "none" },
-          {
-            label: t.navVideo,
-            href: "/svyatyj-mykolaj",
-            icon: "video",
-            serviceKey: "video",
-          },
-          {
-            label: t.navStorybook,
-            href: "/kazka",
-            icon: "book",
-            serviceKey: "storybook",
-          },
-          { label: isUk ? "Ціни" : "Цены", href: "/tsiny", icon: "none" },
-          { label: "Блог", href: "/blog", icon: "none" },
-          {
-            label: isUk ? "Мої замовлення" : "Мои заказы",
-            href: "/my-orders",
-            icon: "orders",
-          },
-        ];
+    lang === "ru"
+      ? defaultItems
+      : shell?.headerItems && shell.headerItems.length > 0
+        ? shell.headerItems
+        : defaultItems;
 
   const isEnabledItem = (item: CmsNavItem): boolean => {
     if (!item.serviceKey || item.serviceKey === "none") return true;
     return pricing.services[item.serviceKey]?.enabled ?? true;
   };
 
-  const russianHomeItems: CmsNavItem[] = [
-    { label: "Подарки", href: "/#gifts", icon: "none" },
-    { label: "Примеры", href: "/#live-demos", icon: "none" },
-    { label: "Мои заказы", href: "/my-orders", icon: "orders" },
-  ];
-
-  const navItems = (lang === "ru" && cleanPath === "/" ? russianHomeItems : rawItems)
+  const navItems = rawItems
     .filter(isEnabledItem)
     .map((item) => ({
       ...item,
@@ -102,34 +120,46 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
     if (href === "/kazka") {
       return cleanPath === "/kazka" || cleanPath === "/create/storybook";
     }
+    if (href === "/ozhyvyty-foto") {
+      return cleanPath === "/ozhyvyty-foto" || cleanPath === "/create/photo-animation";
+    }
     return cleanPath === href || cleanPath.startsWith(`${href}/`);
   };
 
   const linkClass = (active: boolean) =>
-    `transition hover:text-amber-300 ${
-      active ? "text-amber-300 font-semibold" : "text-slate-200"
+    `whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition ${
+      active
+        ? "bg-[var(--color-accent-soft)] text-[var(--color-accent)] font-semibold"
+        : "text-[var(--color-ink-2)] hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]"
     }`;
 
   const brandName = shell?.siteName || t.brand;
-  const logoUrl = shell?.logoUrl || "/assets/video-gift.svg";
+  const logoUrl = "/assets/video-gift.svg";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-amber-200/15 bg-[#0b1020]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-        <Link href={l("/")} className="flex items-center gap-2.5 shrink-0">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#fff8f0] p-1 shadow-lg shadow-amber-500/15">
-            <img
-              src={logoUrl}
-              alt={brandName}
-              className="h-full w-full object-contain"
-            />
-          </span>
-          <span className="brand-wordmark font-serif-book text-lg font-bold tracking-wide text-amber-100">
+    <header
+      className={`sticky top-0 z-40 border-b transition-[background-color,border-color,box-shadow] duration-200 ${
+        scrolled || menuOpen
+          ? "border-[var(--color-rule)] bg-[var(--color-surface)]/95 shadow-[0_8px_24px_-14px_oklch(25%_0.02_52/0.18)] backdrop-blur-md"
+          : "border-transparent bg-transparent"
+      }`}
+    >
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <Link href={l("/")} className="flex shrink-0 items-center gap-2.5">
+          <img
+            src={logoUrl}
+            alt={brandName}
+            className="h-9 w-9 object-contain sm:h-10 sm:w-10"
+          />
+          <span className="font-display text-xl font-extrabold tracking-tight text-[var(--color-ink)]">
             {brandName}
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-5 text-sm font-medium md:flex">
+        <nav
+          aria-label={isUk ? "Головна навігація" : "Основная навигация"}
+          className="hidden items-center gap-1 md:flex"
+        >
           {navItems.map((item) => {
             const targetHref = item.href.startsWith("http")
               ? item.href
@@ -146,7 +176,7 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
                   href={targetHref}
                   target={item.openInNewTab ? "_blank" : undefined}
                   rel={item.openInNewTab ? "noopener noreferrer" : undefined}
-                  className={`flex items-center gap-1.5 ${linkClass(active)}`}
+                  className={`inline-flex items-center gap-1.5 ${linkClass(active)}`}
                 >
                   <NavIcon icon={item.icon} />
                   {item.label}
@@ -163,14 +193,14 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
                   href={targetHref}
                   target={item.openInNewTab ? "_blank" : undefined}
                   rel={item.openInNewTab ? "noopener noreferrer" : undefined}
-                  className={`flex items-center gap-1.5 ${linkClass(active)}`}
+                  className={`inline-flex items-center gap-1.5 ${linkClass(active)}`}
                 >
                   <NavIcon icon={item.icon} />
                   {item.label}
-                  <ChevronDown className="h-3.5 w-3.5 opacity-75 transition-transform group-hover:rotate-180" />
+                  <ChevronDown className="h-3.5 w-3.5 opacity-70 transition-transform group-hover:rotate-180" />
                 </Link>
                 <div className="invisible absolute left-0 top-full z-50 pt-2 opacity-0 transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
-                  <div className="min-w-[220px] rounded-2xl border border-amber-200/20 bg-[#0d1428]/95 p-2 shadow-2xl backdrop-blur-md">
+                  <div className="min-w-[260px] rounded-2xl border border-[var(--color-rule)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-card-hover)]">
                     {item.children!.map((child) => {
                       const childHref = child.href.startsWith("http")
                         ? child.href
@@ -185,14 +215,14 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
                               ? "noopener noreferrer"
                               : undefined
                           }
-                          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition hover:bg-white/10 ${
+                          className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                             isActiveHref(child.href)
-                              ? "bg-amber-400/15 text-amber-200"
-                              : "text-slate-200"
+                              ? "bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
+                              : "text-[var(--color-ink)] hover:bg-[var(--color-paper)]"
                           }`}
                         >
                           <NavIcon icon={child.icon} />
-                          {child.label}
+                          <span>{child.label}</span>
                         </Link>
                       );
                     })}
@@ -203,15 +233,20 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-lg border border-white/10 bg-white/5 p-0.5 text-xs font-semibold">
+        <div className="flex items-center gap-2.5">
+          <div
+            role="group"
+            aria-label={isUk ? "Вибір мови" : "Выбор языка"}
+            className="flex rounded-full border border-[var(--color-rule)] bg-[var(--color-surface)] p-0.5 text-xs font-semibold"
+          >
             <button
               type="button"
               onClick={() => setLang("uk")}
-              className={`rounded-md px-2.5 py-1 transition ${
+              aria-pressed={lang === "uk"}
+              className={`rounded-full px-2.5 py-1 transition ${
                 lang === "uk"
-                  ? "bg-amber-400 text-[#0b1020]"
-                  : "text-slate-300 hover:text-white"
+                  ? "bg-[var(--color-ink)] text-[var(--color-surface)]"
+                  : "text-[var(--color-ink-2)] hover:text-[var(--color-ink)]"
               }`}
             >
               UA
@@ -219,15 +254,23 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
             <button
               type="button"
               onClick={() => setLang("ru")}
-              className={`rounded-md px-2.5 py-1 transition ${
+              aria-pressed={lang === "ru"}
+              className={`rounded-full px-2.5 py-1 transition ${
                 lang === "ru"
-                  ? "bg-amber-400 text-[#0b1020]"
-                  : "text-slate-300 hover:text-white"
+                  ? "bg-[var(--color-ink)] text-[var(--color-surface)]"
+                  : "text-[var(--color-ink-2)] hover:text-[var(--color-ink)]"
               }`}
             >
               RU
             </button>
           </div>
+
+          <Link
+            href={l("/#gifts")}
+            className="btn-primary hidden px-4 py-2 text-xs lg:inline-flex"
+          >
+            {isUk ? "Обрати подарунок" : "Выбрать подарок"}
+          </Link>
 
           <button
             type="button"
@@ -242,7 +285,7 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
                   ? "Відкрити меню"
                   : "Открыть меню"
             }
-            className="icon-button inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-slate-200 transition hover:bg-white/10 md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] transition hover:bg-[var(--color-paper-2)] md:hidden"
           >
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -252,7 +295,7 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
       {menuOpen && (
         <nav
           aria-label={isUk ? "Мобільне меню" : "Мобильное меню"}
-          className="border-t border-white/10 bg-[#0b1020] px-4 py-4 md:hidden"
+          className="border-t border-[var(--color-rule)] bg-[var(--color-surface)] px-4 py-4 md:hidden"
         >
           <div className="flex flex-col space-y-1.5 text-sm font-medium">
             {navItems.map((item) => {
@@ -266,13 +309,13 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
                     onClick={() => setMenuOpen(false)}
                     target={item.openInNewTab ? "_blank" : undefined}
                     rel={item.openInNewTab ? "noopener noreferrer" : undefined}
-                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-slate-200 hover:bg-white/5"
+                    className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-[var(--color-ink)] hover:bg-[var(--color-paper)]"
                   >
                     <NavIcon icon={item.icon} />
                     {item.label}
                   </Link>
                   {item.children && item.children.length > 0 && (
-                    <div className="ml-5 space-y-1 border-l border-white/10 pl-3 py-1">
+                    <div className="ml-4 space-y-1 border-l-2 border-[var(--color-rule)] py-1 pl-3">
                       {item.children.map((child) => {
                         const childHref = child.href.startsWith("http")
                           ? child.href
@@ -281,13 +324,14 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
                           <Link
                             key={`mc-${child.href}-${child.label}`}
                             href={childHref}
+                            onClick={() => setMenuOpen(false)}
                             target={child.openInNewTab ? "_blank" : undefined}
                             rel={
                               child.openInNewTab
                                 ? "noopener noreferrer"
                                 : undefined
                             }
-                            className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 hover:bg-white/5 hover:text-amber-200"
+                            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-[var(--color-ink-2)] hover:bg-[var(--color-paper)] hover:text-[var(--color-ink)]"
                           >
                             <NavIcon icon={child.icon} />
                             {child.label}
@@ -299,6 +343,15 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
                 </div>
               );
             })}
+            <div className="pt-2">
+              <Link
+                href={l("/#gifts")}
+                onClick={() => setMenuOpen(false)}
+                className="btn-primary w-full px-5 py-3 text-sm"
+              >
+                {isUk ? "Обрати подарунок" : "Выбрать подарок"}
+              </Link>
+            </div>
           </div>
         </nav>
       )}

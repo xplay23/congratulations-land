@@ -191,60 +191,60 @@ export function AiAssistantDrawer({ greeting, supportUrl }: { greeting: string; 
         <section
           aria-label={title}
           onKeyDown={(event) => { if (event.key === "Escape") close(); }}
-          className="absolute right-0 bottom-full mb-3 flex h-[min(38rem,calc(100dvh-6rem))] w-[min(27rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-amber-200/25 bg-slate-950 text-slate-100 shadow-2xl"
+          className="absolute right-0 bottom-full mb-3 flex h-[min(38rem,calc(100dvh-6rem))] w-[min(27rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] shadow-[var(--shadow-card-hover)]"
         >
-          <header className="flex shrink-0 items-center justify-between border-b border-white/10 bg-slate-900 px-4 py-3">
+          <header className="flex shrink-0 items-center justify-between border-b border-[var(--color-rule)] bg-[var(--color-paper)] px-4 py-3">
             <div className="flex items-center gap-3">
-              <Image src={avatar} alt="" width={40} height={40} className="rounded-full" />
+              <Image src={avatar} alt="" width={40} height={40} className="rounded-full ring-2 ring-[var(--color-rule)]" />
               <div>
-                <h2 className="font-semibold text-amber-100">{name}</h2>
-                <p className="text-xs text-slate-300">{role}</p>
+                <h2 className="font-display text-base font-extrabold text-[var(--color-ink)]">{name}</h2>
+                <p className="text-xs text-[var(--color-muted)]">{role}</p>
               </div>
             </div>
-            <button type="button" onClick={close} aria-label={ru ? "Закрыть чат" : "Закрити чат"} className="rounded-lg p-2 hover:bg-white/10">
+            <button type="button" onClick={close} aria-label={ru ? "Закрыть чат" : "Закрити чат"} className="rounded-full p-2 text-[var(--color-ink-2)] hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]">
               <X size={18} aria-hidden />
             </button>
           </header>
-          <p className="shrink-0 border-b border-white/10 bg-amber-300/5 px-4 py-2.5 text-xs leading-relaxed text-slate-300">{disclaimer}</p>
-          <div ref={thread} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
-            <div className="mr-3 space-y-2 rounded-xl bg-white/10 p-3 leading-relaxed sm:mr-6">
-              <p>{introduction}</p>
-              <p className="whitespace-pre-line text-slate-200">{greetingText}</p>
+          <p className="shrink-0 border-b border-[var(--color-rule-2)] bg-[var(--color-butter-bg)]/60 px-4 py-2.5 text-xs leading-relaxed text-[var(--color-ink-2)]">{disclaimer}</p>
+          <div ref={thread} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[var(--color-surface)] p-4 text-sm">
+            <div className="mr-3 space-y-2 rounded-2xl bg-[var(--color-paper)] p-3.5 leading-relaxed text-[var(--color-ink)] sm:mr-6">
+              <p className="font-medium">{introduction}</p>
+              <p className="whitespace-pre-line text-[var(--color-ink-2)]">{greetingText}</p>
               <p>{ru ? "Чем могу помочь?" : "Чим можу допомогти?"}</p>
             </div>
             {messages.map(({ role, content }, index) => (
-              <div key={index} className={`break-words rounded-xl p-3 ${role === "user" ? "ml-6 whitespace-pre-wrap bg-amber-400/15 text-amber-50" : "mr-3 bg-white/10"}`}>
+              <div key={index} className={`break-words rounded-2xl p-3.5 ${role === "user" ? "ml-6 whitespace-pre-wrap bg-[var(--color-accent)] text-[var(--color-accent-ink)]" : "mr-3 bg-[var(--color-paper)] text-[var(--color-ink)]"}`}>
                 {role === "assistant" ? <AssistantMarkdown content={content} /> : content}
               </div>
             ))}
-            {partial && <div className="mr-3 rounded-xl bg-white/10 p-3"><AssistantMarkdown content={partial} /></div>}
-            {loading && !partial && <p role="status">{ru ? "Готовлю ответ…" : "Готую відповідь…"}</p>}
-            {error && <p role="status">{error === 429
+            {partial && <div className="mr-3 rounded-2xl bg-[var(--color-paper)] p-3.5 text-[var(--color-ink)]"><AssistantMarkdown content={partial} /></div>}
+            {loading && !partial && <p role="status" className="text-xs text-[var(--color-muted)]">{ru ? "Готовлю ответ…" : "Готую відповідь…"}</p>}
+            {error && <p role="status" className="rounded-xl bg-[var(--color-accent-soft)] p-3 text-xs text-[var(--color-accent)]">{error === 429
               ? (ru ? "Слишком много запросов. Повторите через минуту." : "Забагато запитів. Спробуйте ще раз за хвилину.")
               : (ru ? "Чат временно недоступен. Повторите запрос или напишите в поддержку." : "Чат тимчасово недоступний. Спробуйте ще раз або напишіть у підтримку.")}</p>}
           </div>
           {!messages.length && (
-            <div className="flex shrink-0 flex-wrap gap-2 px-3 pb-3">
+            <div className="flex shrink-0 flex-wrap gap-2 bg-[var(--color-surface)] px-3.5 pb-3">
               {suggestions.map((question) => (
-                <button key={question} type="button" onClick={() => void send(question)} className="rounded-full border border-amber-200/25 px-3 py-1.5 text-left text-xs text-amber-100 hover:bg-amber-300/10">
+                <button key={question} type="button" onClick={() => void send(question)} className="rounded-full border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 py-1.5 text-left text-xs font-medium text-[var(--color-ink)] transition hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]">
                   {question}
                 </button>
               ))}
             </div>
           )}
-          <form onSubmit={submit} className="shrink-0 border-t border-white/10 bg-slate-900 p-3">
+          <form onSubmit={submit} className="shrink-0 border-t border-[var(--color-rule)] bg-[var(--color-paper)] p-3">
             <div className="flex gap-2">
               <input ref={field} aria-label={ru ? "Сообщение" : "Повідомлення"} value={input} onChange={(event) => setInput(event.target.value)} maxLength={2400}
                 placeholder={ru ? "Напишите вопрос" : "Напишіть запитання"}
-                className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-base" />
-              <button type="submit" aria-label={ru ? "Отправить" : "Надіслати"} disabled={loading || !input.trim()} className="rounded-xl bg-amber-300 px-3 text-slate-950 disabled:opacity-50">
-                <Send size={18} aria-hidden />
+                className="min-w-0 flex-1 rounded-full border border-[var(--color-rule)] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)]" />
+              <button type="submit" aria-label={ru ? "Отправить" : "Надіслати"} disabled={loading || !input.trim()} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-[var(--color-accent-ink)] transition hover:bg-[var(--color-accent-hover)] disabled:opacity-45">
+                <Send size={17} aria-hidden />
               </button>
             </div>
-            <div className="mt-2 flex justify-between gap-3 text-xs text-amber-100">
-              <a href={supportHref} className="underline">{ru ? "Поддержка" : "Підтримка"}</a>
+            <div className="mt-2 flex justify-between gap-3 px-1 text-xs text-[var(--color-ink-2)]">
+              <a href={supportHref} className="underline underline-offset-2 hover:text-[var(--color-accent)]">{ru ? "Поддержка" : "Підтримка"}</a>
               {messages.length > 0 && (
-                <button type="button" disabled={loading} onClick={reset} className="underline disabled:opacity-50">
+                <button type="button" disabled={loading} onClick={reset} className="underline underline-offset-2 hover:text-[var(--color-accent)] disabled:opacity-50">
                   {ru ? "Начать заново" : "Почати спочатку"}
                 </button>
               )}
@@ -253,23 +253,23 @@ export function AiAssistantDrawer({ greeting, supportUrl }: { greeting: string; 
         </section>
       )}
       {showTeaser && teaserAllowed && (
-        <div className="absolute right-0 bottom-full mb-3 flex w-64 max-w-[calc(100vw-1.5rem)] items-start rounded-2xl border border-amber-200/40 bg-slate-950 text-amber-100 shadow-xl">
+        <div className="absolute right-0 bottom-full mb-3 flex w-64 max-w-[calc(100vw-1.5rem)] items-start rounded-2xl border border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] shadow-[var(--shadow-card-hover)]">
           <button type="button" onClick={open} className="flex-1 rounded-2xl px-4 py-3 text-left text-sm">
-            <span className="block font-semibold">{title}</span>
-            <span className="mt-1 block text-slate-200">{invite}</span>
+            <span className="font-display block font-extrabold text-[var(--color-ink)]">{title}</span>
+            <span className="mt-1 block text-xs text-[var(--color-ink-2)]">{invite}</span>
           </button>
-          <button type="button" onClick={() => setShowTeaser(false)} aria-label={ru ? "Скрыть приглашение" : "Приховати запрошення"} className="p-2.5">
+          <button type="button" onClick={() => setShowTeaser(false)} aria-label={ru ? "Скрыть приглашение" : "Приховати запрошення"} className="p-2.5 text-[var(--color-muted)] hover:text-[var(--color-ink)]">
             <X size={16} aria-hidden />
           </button>
         </div>
       )}
       <button ref={launcher} type="button" aria-label={title} aria-expanded={assistantOpen}
         onClick={() => assistantOpen ? close() : open()}
-        className="ml-auto flex h-14 items-center justify-center gap-2.5 rounded-full border-2 border-amber-300 bg-slate-950 text-amber-100 shadow-lg transition hover:border-amber-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300 aria-expanded:w-14">
-        {assistantOpen ? <X size={23} aria-hidden /> : (
+        className="ml-auto flex h-14 items-center justify-center gap-2.5 rounded-full border-2 border-[var(--color-accent)]/55 bg-[var(--color-surface)] text-[var(--color-ink)] shadow-[0_10px_28px_-8px_oklch(59.5%_0.172_28/0.38),0_2px_8px_-2px_oklch(25%_0.02_52/0.12)] transition hover:-translate-y-0.5 hover:border-[var(--color-accent)] hover:shadow-[0_14px_32px_-8px_oklch(59.5%_0.172_28/0.48)] aria-expanded:w-14">
+        {assistantOpen ? <X size={22} aria-hidden /> : (
           <>
-            <Image src={avatar} alt="" width={48} height={48} className="ml-0.5 rounded-full" />
-            <span className="pr-3 text-sm font-semibold">{role}</span>
+            <Image src={avatar} alt="" width={44} height={44} className="ml-1 rounded-full ring-2 ring-[var(--color-accent-soft)]" />
+            <span className="pr-4 text-sm font-semibold">{role}</span>
           </>
         )}
       </button>

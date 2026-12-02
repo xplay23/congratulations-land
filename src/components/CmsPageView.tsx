@@ -21,20 +21,20 @@ export function CmsPageView({
   articles?: CmsBlogPostItem[];
 }) {
   return (
-    <div className="space-y-12 pb-12">
+    <div className="space-y-10 pb-2">
       <div>
         <Breadcrumbs items={[{ label: page.title }]} />
-        <header className="space-y-3 rounded-3xl border border-amber-200/20 bg-gradient-to-br from-[#141f3f] to-[#0b1020] p-6 sm:p-10">
+        <header className="space-y-3 rounded-[32px] border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-7 sm:p-11">
           {page.eyebrow && (
-            <span className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+            <span className="inline-flex rounded-full bg-[var(--color-surface)] px-3.5 py-1 text-xs font-semibold text-[var(--color-accent)]">
               {page.eyebrow}
             </span>
           )}
-          <h1 className="font-serif-book text-3xl font-bold text-amber-50 sm:text-4xl">
+          <h1 className="font-display text-3xl font-extrabold text-[var(--color-ink)] sm:text-5xl">
             {page.h1}
           </h1>
           {page.subtitle && (
-            <p className="max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+            <p className="max-w-2xl text-base leading-relaxed text-[var(--color-ink-2)]">
               {page.subtitle}
             </p>
           )}

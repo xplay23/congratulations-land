@@ -34,29 +34,31 @@ export function ArticleCards({ articles }: { articles: ArticleCardInput[] }) {
   const { lang, l } = useLanguage();
 
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid gap-5 md:grid-cols-3">
       {articles.map((raw) => {
         const article = normalizeCard(raw, lang);
         return (
           <Link
             key={`${article.hubSlug}-${article.slug}`}
             href={l(`/blog/${article.hubSlug}/${article.slug}`)}
-            className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#121a30]/80 p-6 transition hover:border-amber-300/40 hover:bg-[#151f38]"
+            className="tactile-card tactile-card-interactive group flex flex-col justify-between p-6"
           >
             <div className="space-y-3">
-              <div className="flex items-center justify-between text-xs text-amber-300">
-                <span className="font-semibold">{article.hubLabel}</span>
-                <span className="text-slate-400">{article.readTime}</span>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="rounded-full bg-[var(--color-paper-2)] px-3 py-1 font-semibold text-[var(--color-ink)]">
+                  {article.hubLabel}
+                </span>
+                <span className="text-[var(--color-muted)]">{article.readTime}</span>
               </div>
-              <h3 className="font-serif-book text-lg font-bold text-white transition group-hover:text-amber-100">
+              <h3 className="font-display text-lg font-extrabold leading-snug text-[var(--color-ink)] transition group-hover:text-[var(--color-accent)]">
                 {article.title}
               </h3>
-              <p className="text-xs leading-relaxed text-slate-300">
+              <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">
                 {article.lead}
               </p>
             </div>
 
-            <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200">
+            <div className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-accent)]">
               {lang === "uk" ? "Читати статтю" : "Читать статью"}
               <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </div>

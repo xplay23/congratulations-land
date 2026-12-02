@@ -41,10 +41,10 @@ export function FaqSection({
   if (!items.length) return null;
 
   const heading =
-    title?.[lang] || (isUk ? "Питання та відповіді" : "Вопросы и ответы");
+    title?.[lang] || (isUk ? "Питання та відповіді" : "Частые вопросы");
   const sub =
     subtitle?.[lang] ||
-    (isUk ? "Щоб обрати подарунок було легко." : "Чтобы выбрать подарок было легко.");
+    (isUk ? "Відповідаємо прямо й без дрібного шрифту." : "Отвечаем прямо и без мелкого шрифта.");
 
   const resolved = items.map((item) => resolvePair(item, lang));
 
@@ -62,22 +62,26 @@ export function FaqSection({
   };
 
   return (
-    <section className="space-y-6">
-      <div className="space-y-1.5">
-        <h2 className="font-serif-book text-2xl font-bold text-amber-50 sm:text-3xl">
+    <section className="mx-auto max-w-3xl space-y-6">
+      <div className="space-y-2 text-center">
+        <h2 className="font-display text-3xl font-extrabold text-[var(--color-ink)] sm:text-4xl">
           {heading}
         </h2>
-        <p className="text-sm text-slate-400">{sub}</p>
+        <p className="mx-auto max-w-xl text-base leading-relaxed text-[var(--color-ink-2)]">
+          {sub}
+        </p>
       </div>
 
-      <div className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-[#121a30]/75">
+      <div className="divide-y divide-[var(--color-rule-2)] rounded-3xl border border-[var(--color-rule)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
         {resolved.map((item) => (
-          <details key={item.key} className="group p-5">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-white transition hover:text-amber-200 sm:text-base">
+          <details key={item.key} className="group p-5 sm:p-6">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-semibold text-[var(--color-ink)] transition hover:text-[var(--color-accent)]">
               <span>{item.question}</span>
-              <Plus className="h-5 w-5 shrink-0 text-amber-300 transition-transform duration-200 group-open:rotate-45" />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-paper)] text-[var(--color-accent)] transition group-open:bg-[var(--color-accent-soft)]">
+                <Plus className="h-4 w-4 transition-transform duration-200 group-open:rotate-45" />
+              </span>
             </summary>
-            <p className="mt-3 text-sm leading-relaxed text-slate-300">
+            <p className="mt-3.5 max-w-[64ch] text-sm leading-relaxed text-[var(--color-ink-2)] sm:text-base">
               {item.answer}
             </p>
           </details>

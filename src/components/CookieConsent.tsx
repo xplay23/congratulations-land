@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
+import { IconPrivacyShield } from "@/components/TactileIcons";
 
 export const COOKIE_CONSENT_EVENT = "videovitannya:open-cookies";
 export const COOKIE_CONSENT_CHANGED_EVENT = "videovitannya:consent-changed";
@@ -59,24 +59,24 @@ export function CookieConsent() {
     <aside
       data-cookie-consent-banner
       aria-label={isUk ? "Налаштування cookies" : "Настройки cookies"}
-      className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-4xl rounded-2xl border border-amber-200/30 bg-[#0e1529]/95 p-4 shadow-2xl backdrop-blur-md sm:p-5"
+      className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-4xl rounded-3xl border border-[var(--color-rule)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card-hover)] sm:p-5"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+          <IconPrivacyShield className="mt-0.5 h-9 w-9 shrink-0" />
           <div className="space-y-1 text-xs">
-            <strong className="block text-sm text-amber-100">
+            <strong className="font-display block text-sm font-extrabold text-[var(--color-ink)]">
               {isUk
-                ? "Ваш вибір — ваша приватність"
-                : "Ваши настройки конфиденциальности"}
+                ? "Налаштування cookies"
+                : "Настройки cookies"}
             </strong>
-            <p className="leading-relaxed text-slate-300">
+            <p className="leading-relaxed text-[var(--color-ink-2)]">
               {isUk
-                ? "Необхідні cookies підтримують роботу сесій, кошика та мови. Аналітику й рекламу дозволяєте лише ви. Докладніше — у "
-                : "Необходимые cookies поддерживают работу сессий, заказов и языка. Аналитику и рекламу разрешаете только вы. Подробнее — в "}
+                ? "Необхідні cookies зберігають мову та ваші замовлення. Аналітику ви вмикаєте за бажанням. Докладніше — у "
+                : "Необходимые cookies сохраняют язык и ваши заказы. Аналитику вы включаете по желанию. Подробнее — в "}
               <Link
                 href={l("/konfidentsiynist")}
-                className="text-amber-300 underline underline-offset-4 hover:text-amber-200"
+                className="font-semibold text-[var(--color-accent)] underline underline-offset-4 hover:text-[var(--color-accent-hover)]"
               >
                 {isUk ? "політиці конфіденційності" : "политике конфиденциальности"}
               </Link>
@@ -89,14 +89,14 @@ export function CookieConsent() {
           <button
             type="button"
             onClick={() => choose("necessary")}
-            className="rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
+            className="btn-secondary px-4 py-2 text-xs"
           >
             {isUk ? "Лише необхідні" : "Только необходимые"}
           </button>
           <button
             type="button"
             onClick={() => choose("all")}
-            className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-[#0b1020] transition hover:bg-amber-300"
+            className="btn-primary px-4 py-2 text-xs"
           >
             {isUk ? "Дозволити всі" : "Разрешить все"}
           </button>

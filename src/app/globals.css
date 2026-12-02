@@ -1,23 +1,272 @@
+/* Hallmark · genre: playful · macrostructure: open-desk-product-stories · design-system: DESIGN.md · designed-as-app */
 @import "tailwindcss";
 
 :root {
-  --bg-deep: #0b1020;
-  --bg-card: #121a30;
-  --gold-accent: #e8b86d;
-  --gold-soft: #f5d8a8;
-  --text-main: #f4f1ea;
-  --text-muted: #9aa4bf;
+  /* Core warm tactile paper palette */
+  --color-paper: oklch(97.6% 0.011 85);
+  --color-paper-2: oklch(94.8% 0.017 82);
+  --color-surface: oklch(99.4% 0.004 85);
+  --color-ink: oklch(22.5% 0.018 52);
+  --color-ink-2: oklch(44% 0.018 58);
+  --color-muted: oklch(57% 0.016 62);
+  --color-rule: oklch(88% 0.018 78);
+  --color-rule-2: oklch(92% 0.014 80);
+
+  /* Brand accent (warm coral-terracotta) */
+  --color-accent: oklch(59.5% 0.172 28);
+  --color-accent-hover: oklch(54% 0.176 27);
+  --color-accent-soft: oklch(94.5% 0.036 32);
+  --color-accent-ink: oklch(99.2% 0.005 85);
+  --color-focus: oklch(56% 0.195 28);
+
+  /* Product pastel worlds */
+  --color-sky-bg: oklch(94.8% 0.025 232);
+  --color-sky-ink: oklch(45% 0.115 238);
+  --color-sky-border: oklch(87.5% 0.042 232);
+
+  --color-butter-bg: oklch(95.6% 0.038 84);
+  --color-butter-ink: oklch(50% 0.13 56);
+  --color-butter-border: oklch(88.5% 0.055 82);
+
+  --color-sage-bg: oklch(94.8% 0.026 155);
+  --color-sage-ink: oklch(44.5% 0.105 158);
+  --color-sage-border: oklch(87.2% 0.042 155);
+
+  /* Radii & elevation */
+  --radius-stage: 2rem;
+  --radius-card: 1.375rem;
+  --radius-control: 0.875rem;
+  --radius-pill: 9999px;
+
+  --shadow-card: 0 10px 30px -14px oklch(30% 0.03 55 / 0.13), 0 2px 6px -2px oklch(30% 0.02 55 / 0.06);
+  --shadow-card-hover: 0 18px 38px -16px oklch(30% 0.035 55 / 0.18), 0 4px 10px -2px oklch(30% 0.02 55 / 0.08);
+  --shadow-cta: 0 10px 24px -10px oklch(55% 0.18 28 / 0.45);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-base: 260ms;
+
+  /* Typography fallbacks (overridden by next/font on html) */
+  --font-display: var(--font-nunito), "Nunito", ui-rounded, system-ui, sans-serif;
+  --font-body: var(--font-onest), "Onest", system-ui, -apple-system, sans-serif;
+}
+
+@theme inline {
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --color-paper: var(--color-paper);
+  --color-paper-2: var(--color-paper-2);
+  --color-surface: var(--color-surface);
+  --color-ink: var(--color-ink);
+  --color-ink-2: var(--color-ink-2);
+  --color-muted: var(--color-muted);
+  --color-rule: var(--color-rule);
+  --color-accent: var(--color-accent);
+  --color-accent-hover: var(--color-accent-hover);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-accent-ink: var(--color-accent-ink);
+}
+
+html,
+body {
+  overflow-x: clip;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: radial-gradient(circle at top center, #182344 0%, #0b1020 55%, #070a14 100%);
-  color: var(--text-main);
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background-color: var(--color-paper);
+  /* Monochrome warm-taupe gift-studio wallpaper (zero colored elements for clean reading) */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Cg fill='none' stroke='%238A7B6A' stroke-opacity='0.095' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='30' y='36' width='22' height='18' rx='4' transform='rotate(-8 41 45)'/%3E%3Cpath d='M41 36v18M35 36c-2-5 4-7 6-2M47 36c2-5-4-7-6-2' transform='rotate(-8 41 45)'/%3E%3Cpath d='M168 38c6-3 12-3 17 0v18c-5-3-11-3-17 0V38zM185 38c6-3 12-3 17 0v18c-5-3-11-3-17 0V38z' transform='rotate(6 185 47)'/%3E%3Cpath d='M256 122l3 8 8 3-8 3-3 8-3-8-8-3 8-3z'/%3E%3Cpath d='M92 146l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z'/%3E%3Cpath d='M188 184c-3-4-9-1.8-9 2.8 0 4 9 9.2 9 9.2s9-5.2 9-9.2c0-4.6-6-6.8-9-2.8z' transform='rotate(-10 188 189)'/%3E%3Crect x='42' y='224' width='22' height='17' rx='3.5' transform='rotate(9 53 232)'/%3E%3Cpath d='M44 227l9 7 9-7' transform='rotate(9 53 232)'/%3E%3Ccircle cx='248' cy='238' r='10'/%3E%3Cpath d='M245 234l7 4-7 4z'/%3E%3Ccircle cx='122' cy='78' r='2.4' fill='%238A7B6A' fill-opacity='0.11' stroke='none'/%3E%3Ccircle cx='252' cy='46' r='3' fill='%238A7B6A' fill-opacity='0.09' stroke='none'/%3E%3Ccircle cx='146' cy='256' r='2.6' fill='%238A7B6A' fill-opacity='0.1' stroke='none'/%3E%3Ccircle cx='28' cy='148' r='2.2' fill='%238A7B6A' fill-opacity='0.09' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 300px 300px;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
   min-height: 100vh;
+  text-rendering: optimizeLegibility;
 }
 
+/* Full-bleed edge-to-edge pastel bands (zero horizontal scroll, zero box-in-box) */
+.full-bleed-band {
+  position: relative;
+  isolation: isolate;
+}
+
+.full-bleed-band::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: -100vw;
+  z-index: -1;
+  background-color: var(--band-bg, var(--color-paper-2));
+  background-image: var(--band-texture, none);
+  background-size: var(--band-texture-size, auto);
+}
+
+/* Richer multi-element thematic wallpaper: Winter stars, snowflakes, gift ribbons & warm golden sparkles */
+.band-sky {
+  --band-bg: var(--color-sky-bg);
+  --band-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23246794' stroke-opacity='0.16' stroke-width='1.8'%3E%3Cpath d='M38 22v22M27 33h22M30.5 25.5l15 15M45.5 25.5l-15 15'/%3E%3Cpath d='M188 144v16M180 152h16M182.5 146.5l11 11M193.5 146.5l-11 11'/%3E%3Cpath d='M122 58l3.5 9.5L135 71l-9.5 3.5L122 84l-3.5-9.5L109 71l9.5-3.5z'/%3E%3Cpath d='M48 188l2.5 6.5 6.5 2.5-6.5 2.5-2.5 6.5-2.5-6.5-6.5-2.5 6.5-2.5z'/%3E%3Crect x='204' y='34' width='20' height='16' rx='4' transform='rotate(10 214 42)'/%3E%3Cpath d='M214 34v16' transform='rotate(10 214 42)'/%3E%3Cpath d='M124 206c5-8 14-8 19 0'/%3E%3C/g%3E%3Cg fill='%23E5A832' fill-opacity='0.34'%3E%3Ccircle cx='84' cy='28' r='3.2'/%3E%3Ccircle cx='164' cy='98' r='4.2'/%3E%3Ccircle cx='28' cy='116' r='2.6'/%3E%3Ccircle cx='226' cy='214' r='3.6'/%3E%3Ccircle cx='96' cy='234' r='2.4'/%3E%3C/g%3E%3Cg fill='%23246794' fill-opacity='0.14'%3E%3Ccircle cx='168' cy='38' r='2.5'/%3E%3Ccircle cx='78' cy='136' r='3.5'/%3E%3Ccircle cx='236' cy='106' r='2.8'/%3E%3Ccircle cx='144' cy='182' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  --band-texture-size: 260px 260px;
+}
+
+/* Richer multi-element thematic wallpaper: Polaroid frames, camera sparkles, hearts, motion waves & leaves */
+.band-sage {
+  --band-bg: var(--color-sage-bg);
+  --band-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23236B4B' stroke-opacity='0.16' stroke-width='1.7'%3E%3Crect x='26' y='26' width='24' height='28' rx='4' transform='rotate(-9 38 40)'/%3E%3Cline x1='30' y1='46' x2='46' y2='46' transform='rotate(-9 38 40)'/%3E%3Crect x='176' y='152' width='20' height='23' rx='3.5' transform='rotate(8 186 163)'/%3E%3Cpath d='M132 54c-3.5-4.5-10-2-10 3.2 0 4.5 10 10.3 10 10.3s10-5.8 10-10.3c0-5.2-6.5-7.7-10-3.2z'/%3E%3Cpath d='M52 178c6-7 16-7 22 0M56 186c4-4.5 10-4.5 14 0'/%3E%3Ccircle cx='210' cy='46' r='9'/%3E%3Ccircle cx='210' cy='46' r='3.5'/%3E%3Cpath d='M114 214l3 7.5 7.5 3-7.5 3-3 7.5-3-7.5-7.5-3 7.5-3z'/%3E%3C/g%3E%3Cg fill='%23E5A832' fill-opacity='0.34'%3E%3Ccircle cx='88' cy='38' r='3.2'/%3E%3Ccircle cx='164' cy='108' r='4'/%3E%3Ccircle cx='34' cy='124' r='2.6'/%3E%3Ccircle cx='226' cy='218' r='3.8'/%3E%3Ccircle cx='88' cy='230' r='2.4'/%3E%3C/g%3E%3Cg fill='%23236B4B' fill-opacity='0.14'%3E%3Ccircle cx='168' cy='34' r='2.4'/%3E%3Ccircle cx='92' cy='132' r='3.2'/%3E%3Ccircle cx='236' cy='112' r='2.6'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  --band-texture-size: 260px 260px;
+}
+
+/* Three distinct subtle tactile surface textures for the 3 Hero product cards (whisper-soft, zero clutter) */
+.card-pattern-sky {
+  background-color: var(--color-sky-bg);
+  /* Whisper-soft diagonal twill weave + gentle cool sheen */
+  background-image:
+    radial-gradient(circle at 96% 4%, oklch(98.5% 0.012 226 / 0.6) 0%, transparent 56%),
+    repeating-linear-gradient(
+      -45deg,
+      oklch(50% 0.075 236 / 0.032) 0px,
+      oklch(50% 0.075 236 / 0.032) 1px,
+      transparent 1px,
+      transparent 12px
+    );
+}
+
+.card-pattern-butter {
+  background-color: var(--color-butter-bg);
+  /* Whisper-soft laid storybook cotton paper: faint horizontal ribs + delicate chain lines */
+  background-image:
+    radial-gradient(circle at 96% 4%, oklch(98.8% 0.016 86 / 0.62) 0%, transparent 56%),
+    repeating-linear-gradient(
+      0deg,
+      oklch(54% 0.085 62 / 0.028) 0px,
+      oklch(54% 0.085 62 / 0.028) 1px,
+      transparent 1px,
+      transparent 10px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      oklch(54% 0.085 62 / 0.018) 0px,
+      oklch(54% 0.085 62 / 0.018) 1px,
+      transparent 1px,
+      transparent 44px
+    );
+}
+
+.card-pattern-sage {
+  background-color: var(--color-sage-bg);
+  /* Whisper-soft archival matte photo-album stipple + gentle mint highlight */
+  background-image:
+    radial-gradient(circle at 96% 4%, oklch(98.5% 0.012 154 / 0.6) 0%, transparent 56%),
+    radial-gradient(oklch(44% 0.075 156 / 0.068) 1px, transparent 1px);
+  background-size: 100% 100%, 16px 16px;
+}
+
+/* Delicate printed-book page texture for the interactive storybook right page */
+.book-page-texture {
+  background-color: oklch(97.8% 0.02 85);
+  background-image:
+    linear-gradient(90deg, oklch(60% 0.06 68 / 0.08) 0px, transparent 22px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%239E6B2E' stroke-opacity='0.055' stroke-width='1'%3E%3Cpath d='M0 20h160M0 40h160M0 60h160M0 80h160M0 100h160M0 120h160M0 140h160'/%3E%3Cpath d='M132 28l1.8 4.8 4.8 1.8-4.8 1.8-1.8 4.8-1.8-4.8-4.8-1.8 4.8-1.8z' stroke-opacity='0.14'/%3E%3Ccircle cx='34' cy='124' r='1.6' fill='%239E6B2E' fill-opacity='0.12' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 160px 160px;
+}
+
+/* Warm festive decorated background for the final CTA banner */
+.cta-banner-pattern {
+  background-color: oklch(95.4% 0.022 76);
+  background-image:
+    radial-gradient(circle at 10% 12%, oklch(91.5% 0.06 34 / 0.55) 0%, transparent 48%),
+    radial-gradient(circle at 92% 88%, oklch(93.5% 0.065 86 / 0.65) 0%, transparent 50%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23B85D3B' stroke-opacity='0.13' stroke-width='1.5'%3E%3Cpath d='M36 28l3 8 8 3-8 3-3 8-3-8-8-3 8-3z'/%3E%3Cpath d='M174 134l2.4 6.4 6.4 2.4-6.4 2.4-2.4 6.4-2.4-6.4-6.4-2.4 6.4-2.4z'/%3E%3Crect x='158' y='34' width='20' height='16' rx='3.5' transform='rotate(10 168 42)'/%3E%3Cpath d='M168 34v16M163 34c-2-4.5 3.5-6.5 5-2M173 34c2-4.5-3.5-6.5-5-2' transform='rotate(10 168 42)'/%3E%3Cpath d='M48 164c-3-3.8-8.5-1.6-8.5 2.6 0 3.8 8.5 8.8 8.5 8.8s8.5-5 8.5-8.8c0-4.2-5.5-6.4-8.5-2.6z' transform='rotate(-10 48 168)'/%3E%3Cpath d='M104 82c5-6 13-6 18 0'/%3E%3C/g%3E%3Cg fill='%23E5A832' fill-opacity='0.28'%3E%3Ccircle cx='96' cy='32' r='2.8'/%3E%3Ccircle cx='196' cy='92' r='3.4'/%3E%3Ccircle cx='24' cy='112' r='2.4'/%3E%3Ccircle cx='126' cy='186' r='3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 220px 220px;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display,
 .font-serif-book {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-display);
+  font-style: normal;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+@layer components {
+  /* Tactile buttons */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-family: var(--font-body);
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: var(--shadow-cta);
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+
+  .btn-primary:hover {
+    background-color: var(--color-accent-hover);
+    transform: translateY(-1.5px);
+  }
+
+  .btn-primary:active {
+    transform: translateY(0);
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-pill);
+    border: 1.5px solid var(--color-rule);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out);
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--color-ink-2);
+    background-color: var(--color-paper);
+    transform: translateY(-1.5px);
+  }
+
+  .btn-secondary:active {
+    transform: translateY(0);
+  }
+
+  .tactile-card {
+    border-radius: var(--radius-card);
+    border: 1px solid var(--color-rule);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-card);
+    transition:
+      transform var(--dur-base) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .tactile-card-interactive:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-card-hover);
+  }
 }
 
 button:not(:disabled),
@@ -30,50 +279,22 @@ button:disabled {
   cursor: not-allowed;
 }
 
-@media (width < 500px) {
-  :root {
-    --text-base: 0.875rem;
-    --spacing: 0.20rem;
-  }
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
 
+@media (prefers-reduced-motion: reduce) {
+  html,
   body {
-    font-size: var(--text-base);
+    scroll-behavior: auto;
   }
 
-  .brand-wordmark {
-    display: none;
-  }
-
-  h1 {
-    font-size: 1.5rem;
-  }
-
-  button,
-  .site-button {
-    font-size: var(--text-base);
-    padding-inline: calc(var(--spacing) * 3);
-  }
-
-  .icon-button {
-    min-inline-size: max-content;
-  }
-
-  :is(button, .site-button):not(.icon-button, .flex-col):has(> svg) {
-    justify-content: flex-start;
-    text-align: start;
-
-    > svg {
-      order: 1;
-      flex-shrink: 0;
-    }
-
-    > svg:first-of-type {
-      margin-inline-start: auto;
-    }
-  }
-
-  button.flex-col:has(svg) {
-    align-items: flex-start;
-    text-align: start;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

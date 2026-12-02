@@ -18,7 +18,7 @@ function renderToken(token: Token): ReactNode {
     case "codespan": return <code>{token.text}</code>;
     case "code": return <pre className="overflow-x-auto whitespace-pre-wrap"><code>{token.text}</code></pre>;
     case "heading": return <p className="font-semibold">{renderTokens(token.tokens)}</p>;
-    case "blockquote": return <blockquote className="space-y-2 border-l-2 border-amber-200/30 pl-3">{renderTokens(token.tokens)}</blockquote>;
+    case "blockquote": return <blockquote className="space-y-2 border-l-2 border-[var(--color-accent)]/40 pl-3 text-[var(--color-ink-2)]">{renderTokens(token.tokens)}</blockquote>;
     case "list": {
       const items = token.items.map((item: { tokens: Token[] }, index: number) => (
         <li key={index} className="space-y-2">{renderTokens(item.tokens)}</li>
@@ -30,11 +30,11 @@ function renderToken(token: Token): ReactNode {
     case "link": {
       const text = renderTokens(token.tokens);
       return /^\/(?!\/)[a-z0-9_/?&=%#.-]+$/i.test(token.href) || token.href === "/"
-        ? <Link href={token.href} className="text-amber-200 underline underline-offset-2">{text}</Link>
+        ? <Link href={token.href} className="font-semibold text-[var(--color-accent)] underline underline-offset-2">{text}</Link>
         : text;
     }
     case "br": return <br />;
-    case "hr": return <hr className="border-white/15" />;
+    case "hr": return <hr className="border-[var(--color-rule)]" />;
     case "space": return null;
     default: return token.raw;
   }
