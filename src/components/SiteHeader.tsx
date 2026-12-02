@@ -33,6 +33,7 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
   const { lang, setLang, l } = useLanguage();
   const { pricing } = usePricing();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [dismissedDropdown, setDismissedDropdown] = useState<string>();
   const [scrolled, setScrolled] = useState(false);
 
   const t = UI_TEXT[lang];
@@ -179,22 +180,33 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
               );
             }
 
+            const dismissed = dismissedDropdown === item.href;
             return (
               <div
                 key={`${item.href}-${item.label}`}
                 className="group relative py-1"
+                onMouseEnter={() => setDismissedDropdown(undefined)}
+                onFocus={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) {
+                    setDismissedDropdown(undefined);
+                  }
+                }}
               >
                 <Link
                   href={targetHref}
+                  onClick={() => setDismissedDropdown(item.href)}
                   target={item.openInNewTab ? "_blank" : undefined}
                   rel={item.openInNewTab ? "noopener noreferrer" : undefined}
                   className={`inline-flex items-center gap-1.5 ${linkClass(active)}`}
                 >
                   <NavIcon icon={item.icon} />
                   {item.label}
-                  <ChevronDown className="h-3.5 w-3.5 opacity-70 transition-transform group-hover:rotate-180" />
+                  <ChevronDown className={`h-3.5 w-3.5 opacity-70 transition-transform ${dismissed ? "" : "group-hover:rotate-180 group-focus-within:rotate-180"}`} />
                 </Link>
-                <div className="invisible absolute left-0 top-full z-50 pt-2 opacity-0 transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                <div
+                  hidden={dismissed}
+                  className="invisible absolute left-0 top-full z-50 pt-2 opacity-0 transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+                >
                   <div className="min-w-[260px] rounded-2xl border border-[var(--color-rule)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-card-hover)]">
                     {item.children!.map((child) => {
                       const childHref = child.href.startsWith("http")
@@ -204,6 +216,7 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
                         <Link
                           key={`${child.href}-${child.label}`}
                           href={childHref}
+                          onClick={() => setDismissedDropdown(item.href)}
                           target={child.openInNewTab ? "_blank" : undefined}
                           rel={
                             child.openInNewTab

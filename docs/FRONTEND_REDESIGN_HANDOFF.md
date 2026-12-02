@@ -50,7 +50,7 @@
    - В локальной БД (`home_template`) синхронизированы утверждённые UA/RU тексты нового дизайна, добавлен блок `features` («Полоса доверия под Hero» / «Смуга довіри під Hero») и удалён устаревший текстовый блок `home_template_blocks_text`.
    - Проведён полный автоматический аудит всех 30 страниц (15 UA + 15 RU) и статический скан переводов: **100% паритет UA/RU**, 0 ошибок консоли, 0 битых изображений, 0 переполнений.
 
-## Следующий шаг — деплой редизайна и стилей сказок на production (для агента с доступом к хостингу)
+## Деплой редизайна на production
 
 > **Статус на 2026-12-03:** ветка `main` запушена в `origin/main`, а **данные в боевом Payload CMS (`https://videovitannya.com.ua`) УЖЕ синхронизированы по REST API** (повторно переносить их в БД **не нужно**):
 > - `globals/home-template` (`uk` и `ru`, по 10 секций) — перенесены утверждённые тексты нового дизайна, добавлен блок `features` под Hero, удалён устаревший блок `text`, боевой `meta` сохранён;
@@ -58,12 +58,11 @@
 > - `globals/storybook-config` — обновлён `promptDirectorSystem` (убран `2D painterly`-перекос);
 > - `services` (`ozhyvyty-foto`) — украинские тексты на проде уже актуальны; `fallbackImageUrl` оставлен `/samples/concept_photo.webp` (в новом билде `concept_photo.webp` и `photo_animation_cover.webp` побайтово идентичны; при желании после выкатки образа можно переключить на `/samples/photo_animation_cover.webp`).
 
-1. **Выкатка кода и пересборка контейнера (`Dockerfile` / `deploy/compose.production.yaml`):**
-   - Подтянуть актуальный `origin/main`, пересобрать и перезапустить контейнер `web` (схема БД Payload НЕ менялась — SQL-миграции не требуются, `PAYLOAD_DB_PUSH: "false"` сохраняется).
-2. **Смоук-проверка на production после перезапуска контейнера:**
-   - Проверить новый дизайн и статус `200 OK` на `/` и `/ru`, страницах услуг (`/svyatyj-mykolaj`, `/kazka`, `/ozhyvyty-foto`), формах (`/create/video`, `/create/storybook`, `/create/photo-animation`), `/my-orders`, `/tsiny`, `/blog`, `/404`, а также доступность `/samples/photo_animation_cover.webp` и `/samples/nicholas_hero_bg.mp4`.
-   - Убедиться, что в `/admin/globals/home-template` и `/admin/collections/storybook-styles` отображаются актуальные записи.
-3. **Юридический трек (параллельно):** финальные тексты оферты, политики и контактов ведутся по [LEGAL_HANDOFF.md](LEGAL_HANDOFF.md).
+3 декабря 2026 года на production развёрнут образ `videovitannya-platform:db2977d` из `origin/main`. Обновлён сервис `web`, контейнер прошёл проверку здоровья. Миграции не запускались, `PAYLOAD_DB_PUSH=false`.
+
+- Рабочая конфигурация Compose находится в `/opt/videovitannya/platform-config`. Compose использует `--env-file .env.production --env-file release.env -f compose.yaml`. Предыдущий образ `videovitannya-platform:a2dd0b2` и его конфигурация `release.env.before-db2977d` сохранены.
+- При замене контейнера Traefik кратковременно отвечал `404` после перехода контейнера в `healthy`. Первое переключение откатилось. Повторная выкатка прошла после ожидания публичного `200` на главной.
+- Проверены главные страницы двух языков, страницы услуг, формы заказа, личный кабинет, цены, блог и два медиафайла. Страница `/404` вернула ожидаемый статус `404`. В Payload проверены блок преимуществ на русской главной и список из шести стилей сказок.
 
 ## Локальная проверка и технические заметки
 
@@ -72,4 +71,3 @@
 - Скриншоты через Playwright CLI на этой машине делать с флагом `--channel=chrome` (встроенный `chrome-headless-shell` не установлен).
 - Не запускать `npm run build` поверх работающего `next dev` (ломает `.next`).
 - В `src/app/globals.css` кастомные классы (`.btn-primary`, `.btn-secondary`, `.tactile-card`) обязательно держать внутри `@layer components`, иначе они перебивают Tailwind v4 утилиты (`hidden lg:inline-flex`).
-- Боевая БД (`home_template`, `storybook_styles`, `storybook_config`) уже синхронизирована по Payload REST API; для выкатки осталась только пересборка/перезапуск контейнера приложения из `origin/main`.
