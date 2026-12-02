@@ -139,6 +139,21 @@ function resolveLocalMediaFilePath(mediaVal: unknown): string | undefined {
   return undefined;
 }
 
+function resolveLocalPublicAssetPath(publicUrl: string | undefined): string | undefined {
+  const clean = asStr(publicUrl);
+  if (!clean || !clean.startsWith("/")) return undefined;
+  const rel = clean.replace(/^\/+/, "");
+  const publicRoot = path.resolve(process.cwd(), "public");
+  const candidate = path.resolve(publicRoot, rel);
+  if (
+    (candidate === publicRoot || candidate.startsWith(`${publicRoot}${path.sep}`)) &&
+    fs.existsSync(candidate)
+  ) {
+    return candidate;
+  }
+  return undefined;
+}
+
 function normalizeMediumPreset(raw: unknown): StorybookMediumPreset {
   if (
     raw === "2d_illustration" ||
@@ -204,6 +219,7 @@ export async function getStorybookRuntimeConfig(): Promise<StorybookRuntimeConfi
       let styles: StorybookStyleConfig[] = baseline.styles.map((s) => ({
         ...s,
         stylePrompt: legacyPrompts[`style-${s.slug}`]?.trim() || s.stylePrompt,
+        previewImagePath: resolveLocalPublicAssetPath(s.previewImageUrl),
       }));
 
       if (styleDocs.length > 0) {
@@ -216,6 +232,11 @@ export async function getStorybookRuntimeConfig(): Promise<StorybookRuntimeConfi
             resolveMediaUrl(doc.previewImage, asStr(doc.fallbackImageUrl)) ||
             fallback?.previewImageUrl ||
             "/samples/style_watercolor.jpg";
+          const previewImagePath =
+            resolveLocalMediaFilePath(doc.previewImage) ||
+            resolveLocalPublicAssetPath(asStr(doc.fallbackImageUrl)) ||
+            resolveLocalPublicAssetPath(previewImageUrl) ||
+            resolveLocalPublicAssetPath(fallback?.previewImageUrl);
 
           parsedStyles.push({
             slug,
@@ -226,6 +247,7 @@ export async function getStorybookRuntimeConfig(): Promise<StorybookRuntimeConfi
             ),
             badge: asOptionalLocalizedPair(doc.badge),
             previewImageUrl,
+            previewImagePath,
             enabled: asBool(doc.enabled, true),
             isDefault: asBool(doc.isDefault, false),
             sortOrder: asNum(doc.sortOrder, fallback?.sortOrder ?? 100),
@@ -235,8 +257,10 @@ export async function getStorybookRuntimeConfig(): Promise<StorybookRuntimeConfi
               fallback?.stylePrompt ||
               "Warm illustrated children's picture book art style",
             mediumPreset: normalizeMediumPreset(doc.mediumPreset),
-            mediumRuleOverride: asStr(doc.mediumRuleOverride) || undefined,
-            negativeRulesOverride: asStr(doc.negativeRulesOverride) || undefined,
+            mediumRuleOverride:
+              asStr(doc.mediumRuleOverride) || fallback?.mediumRuleOverride || undefined,
+            negativeRulesOverride:
+              asStr(doc.negativeRulesOverride) || fallback?.negativeRulesOverride || undefined,
           });
         }
         if (parsedStyles.length > 0) {

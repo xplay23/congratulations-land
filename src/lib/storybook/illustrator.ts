@@ -159,6 +159,30 @@ function parseJsonLoose<T>(raw: string): T | null {
   }
 }
 
+function guessImageMime(filePath: string): { mime: string; ext: string } {
+  const lower = path.extname(filePath).toLowerCase();
+  if (lower === ".jpg" || lower === ".jpeg") {
+    return { mime: "image/jpeg", ext: ".jpg" };
+  }
+  if (lower === ".webp") {
+    return { mime: "image/webp", ext: ".webp" };
+  }
+  return { mime: "image/png", ext: ".png" };
+}
+
+function describeStyleRefTraits(styleConfig: StorybookStyleConfig): string {
+  switch (styleConfig.mediumPreset) {
+    case "3d_animation":
+      return "the stylized 3D CGI rendering quality, sculptural facial proportions, sculpted hair strands, specular/rim lighting contrast, and shallow depth of field";
+    case "claymation_stopmotion":
+      return "the handcrafted matte plasticine clay puppet faces and hands, glossy bead doll eyes, thick fuzzy needle-felted wool and knitted yarn stitches, and real tabletop miniature diorama scale/depth-of-field";
+    case "2d_illustration":
+    case "custom":
+    default:
+      return "the exact 2D artistic medium, outline linework weight, shading technique (transparent watercolor washes vs bold dark folk ink-and-gouache vs dry colored-pencil/pastel grain vs flat 2D cel-shading), and surface texture";
+  }
+}
+
 export function buildIllustrationPrompt(params: {
   scenePrompt: string;
   visualBible: StoryVisualBible;
@@ -177,6 +201,7 @@ export function buildIllustrationPrompt(params: {
   companionInForeground?: boolean;
   hasCompanionRef?: boolean;
   hasStyleRef?: boolean;
+  styleRefKind?: "book_cover" | "style_card";
 }): string {
   const {
     scenePrompt,
@@ -196,6 +221,7 @@ export function buildIllustrationPrompt(params: {
     companionInForeground,
     hasCompanionRef,
     hasStyleRef,
+    styleRefKind = "book_cover",
   } = params;
 
   const refRoleLines = [
@@ -207,13 +233,23 @@ export function buildIllustrationPrompt(params: {
     );
   }
   if (hasStyleRef) {
-    refRoleLines.push(
-      "The FINAL attached image (style_ref.png) is a STYLE & MEDIUM REFERENCE ONLY (match painterly brushwork, line/shading weight, and color richness across the book — NEVER copy its pose, composition, framing, props, decorative motifs, lighting time-of-day, or background scenery)."
-    );
+    const traits = describeStyleRefTraits(styleConfig);
+    if (styleRefKind === "style_card") {
+      refRoleLines.push(
+        `The FINAL attached image (style_ref) is an ART STYLE & MEDIUM REFERENCE ONLY (strictly match ${traits} — NEVER copy its characters, clothing, animals, season/snow/weather, objects, pose, composition, lighting time-of-day, or background scenery).`
+      );
+    } else {
+      refRoleLines.push(
+        `The FINAL attached image (style_ref) is a STYLE & MEDIUM REFERENCE ONLY (strictly match ${traits} and color richness across the book — NEVER copy its pose, composition, framing, props, decorative motifs, lighting time-of-day, or background scenery).`
+      );
+    }
   }
+
+  const mediumRule = resolveMediumTranslationRule(styleConfig);
 
   const parts = [
     `Style: ${visualBible.styleLock}. Palette: ${visualBible.paletteLock}.`,
+    `Medium execution (mandatory): ${mediumRule}`,
     `REFERENCE ROLES (strict): ${refRoleLines.join(" ")}`,
     `Camera & Depth Staging: ${
       [shotType, cameraAngle, subjectPoseAndGaze].filter(Boolean).join(" | ") ||
@@ -245,11 +281,11 @@ export function buildIllustrationPrompt(params: {
   const motifOwner = visualBible.motifOwnershipLock?.trim();
   if (motifOwner && motifOwner.toLowerCase() !== "none") {
     parts.push(
-      `Motif ownership lock (anti-motif-bleed): decorative embroidery or folk motifs belong STRICTLY to ${motifOwner} and NOWHERE ELSE. Keep all unrelated surfaces and everyday props (sails, watering cans, mugs, robots, boats, tools, furniture) plain, solid, undecorated matte with clean simple geometry (e.g. a watering can has one rear handle and one front spout).`
+      `Motif ownership lock (anti-motif-bleed): decorative embroidery or folk motifs belong STRICTLY to ${motifOwner} and NOWHERE ELSE. Keep all unrelated surfaces and everyday props (sails, watering cans, mugs, robots, boats, tools, furniture) plain, solid, undecorated in the target art medium with clean simple geometry (e.g. a watering can has one rear handle and one front spout).`
     );
   } else {
     parts.push(
-      `Prop cleanliness (anti-motif-bleed): keep everyday props and large surfaces (sails, watering cans, mugs, robots, boats, tools) plain, solid, undecorated matte with clean simple geometry (single handle, single spout) — do not repeat clothing patterns onto props.`
+      `Prop cleanliness (anti-motif-bleed): keep everyday props and large surfaces (sails, watering cans, mugs, robots, boats, tools) plain, solid, undecorated in the target art medium with clean simple geometry (single handle, single spout) — do not repeat clothing patterns onto props.`
     );
   }
 
@@ -324,26 +360,56 @@ export async function generateCanonicalAnchor(params: {
   const uploadPath = resolveUploadPath(params.payload.photoUploadId);
   const styleCfg = resolveStorybookStyle(sbConfig, params.payload.artStyle);
   const mediumRule = resolveMediumTranslationRule(styleCfg);
+  const negativeRules = resolveNegativeRules(styleCfg);
+  const styleCardRefPath =
+    config.storybookStyleRefEnabled && isReadableImageFile(styleCfg.previewImagePath)
+      ? styleCfg.previewImagePath
+      : null;
+
+  const refRoles: string[] = [];
+  if (uploadPath) {
+    refRoles.push(
+      "Image 1 (child-photo.png) is the CHILD IDENTITY REFERENCE ONLY (keep ONLY recognizable hair color/style, eye color, glasses if worn, approximate age, and warm expression; completely discard photo background, camera lighting, and realistic skin pores)."
+    );
+  }
+  if (styleCardRefPath) {
+    const imgLabel = uploadPath ? "Image 2 (style_card_ref)" : "The attached image (style_card_ref)";
+    refRoles.push(
+      `${imgLabel} is an ART STYLE & MEDIUM REFERENCE ONLY (strictly match ${describeStyleRefTraits(styleCfg)} — NEVER copy its person, gender, hair, outfit, animal, season/snow, or background scenery).`
+    );
+  }
 
   const anchorPrompt = [
-    `Create a warm children's storybook canonical character reference portrait sheet (relaxed waist-up three-quarter portrait on a clean soft warm cream backdrop).`,
+    `Create a warm children's storybook canonical character reference portrait sheet (relaxed waist-up three-quarter portrait on a clean soft neutral backdrop matching the target medium).`,
     `Style: ${params.visualBible.styleLock}.`,
+    `Medium execution (mandatory): ${mediumRule}`,
+    refRoles.length > 0 ? `REFERENCE ROLES (strict): ${refRoles.join(" ")}` : null,
     `Character (gender=${params.payload.gender}, ageGroup=${params.payload.ageGroup}): ${params.visualBible.characterLock}.`,
     `Outfit: ${params.visualBible.clothingLock}.`,
-    mediumRule,
     uploadPath
-      ? "Keep ONLY the child's recognizable identity traits from the uploaded reference photo (hair color, hairstyle, eye color, glasses if worn, approximate age and warm expression). Completely discard the photo background, camera lighting, realistic skin pores, or any temporary marks/paint smudges so the rendered character looks 100% native to the target art style."
+      ? "Render the child from the identity photo 100% native to the target art style."
       : "Illustrate a warm expressive child matching the exact hair, eye, age, and glasses attributes.",
-    "Clean smooth matte finish, zero wavy canvas noise, no text, no labels, single portrait only.",
-  ].join(" ");
+    `${negativeRules} No text, no labels, single portrait only.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
+  const refs: Awaited<ReturnType<typeof toFile>>[] = [];
   if (uploadPath) {
     const uploadBuf = fs.readFileSync(uploadPath);
-    const refFile = await toFile(uploadBuf, "child-photo.png", { type: "image/png" });
+    refs.push(await toFile(uploadBuf, "child-photo.png", { type: "image/png" }));
+  }
+  if (styleCardRefPath) {
+    const styleBuf = fs.readFileSync(styleCardRefPath);
+    const { mime, ext } = guessImageMime(styleCardRefPath);
+    refs.push(await toFile(styleBuf, `style_card_ref${ext}`, { type: mime }));
+  }
+
+  if (refs.length > 0) {
     const res = await withOpenAIRetry("anchor_edit", () =>
       client.images.edit({
         model: imageModel,
-        image: refFile,
+        image: refs.length === 1 ? refs[0] : (refs as never),
         prompt: anchorPrompt,
         size: "1024x1024",
         quality,
@@ -406,6 +472,11 @@ export async function generateCompanionAnchor(params: {
   const quality = config.storybookImageQuality;
   const styleCfg = resolveStorybookStyle(sbConfig, params.payload.artStyle);
   const mediumRule = resolveMediumTranslationRule(styleCfg);
+  const negativeRules = resolveNegativeRules(styleCfg);
+  const styleCardRefPath =
+    config.storybookStyleRefEnabled && isReadableImageFile(styleCfg.previewImagePath)
+      ? styleCfg.previewImagePath
+      : null;
   const authoritativeFacts = [
     params.payload.companionType === "pet" && params.payload.companionSpecies
       ? `species=${params.payload.companionSpecies}`
@@ -418,24 +489,38 @@ export async function generateCompanionAnchor(params: {
     .filter(Boolean)
     .join(", ");
 
+  const refRoles = [
+    "Image 1 (companion-photo.png) is the COMPANION IDENTITY REFERENCE ONLY (keep ONLY recognizable species, hair/fur color, coat markings, ear shape, glasses/beard if any, and warm expression; completely discard photo background and realistic skin/fur photography).",
+  ];
+  if (styleCardRefPath) {
+    refRoles.push(
+      `Image 2 (style_card_ref) is an ART STYLE & MEDIUM REFERENCE ONLY (strictly match ${describeStyleRefTraits(styleCfg)} — NEVER copy its characters, species, clothes, season/snow, or background scenery).`
+    );
+  }
+
   const prompt = [
-    `Create a warm children's storybook canonical companion reference portrait on a clean soft warm cream backdrop.`,
+    `Create a warm children's storybook canonical companion reference portrait on a clean soft neutral backdrop matching the target medium.`,
     `Style: ${params.visualBible.styleLock}.`,
+    `Medium execution (mandatory): ${mediumRule}`,
+    `REFERENCE ROLES (strict): ${refRoles.join(" ")}`,
     authoritativeFacts
       ? `Authoritative identity (${authoritativeFacts} — NEVER change species or gender):`
       : "Companion:",
     `${params.visualBible.companionLock || params.payload.companionName || "companion"}.`,
-    mediumRule,
-    `Keep ONLY recognizable identity traits (species, hair/fur color, exact coat markings, ear shape, glasses/beard if any, warm expression) while translating 100% into the target storybook medium with ZERO photographic skin/background.`,
-    "Clean smooth matte finish, zero wavy canvas noise, no text, no labels, single portrait only.",
+    `${negativeRules} No text, no labels, single portrait only.`,
   ].join(" ");
 
   const uploadBuf = fs.readFileSync(uploadPath);
-  const refFile = await toFile(uploadBuf, "companion-photo.png", { type: "image/png" });
+  const refs = [await toFile(uploadBuf, "companion-photo.png", { type: "image/png" })];
+  if (styleCardRefPath) {
+    const styleBuf = fs.readFileSync(styleCardRefPath);
+    const { mime, ext } = guessImageMime(styleCardRefPath);
+    refs.push(await toFile(styleBuf, `style_card_ref${ext}`, { type: mime }));
+  }
   const res = await withOpenAIRetry("companion_anchor", () =>
     client.images.edit({
       model: imageModel,
-      image: refFile,
+      image: refs.length === 1 ? refs[0] : (refs as never),
       prompt,
       size: "1024x1024",
       quality,
@@ -477,7 +562,8 @@ async function generateSceneWithReferences(params: {
     isReadableImageFile(params.styleRefPath)
   ) {
     const styleBuf = fs.readFileSync(params.styleRefPath);
-    refs.push(await toFile(styleBuf, "style_ref.png", { type: "image/png" }));
+    const { mime, ext } = guessImageMime(params.styleRefPath);
+    refs.push(await toFile(styleBuf, `style_ref${ext}`, { type: mime }));
   }
 
   const res = await withOpenAIRetry(`scene_${params.size}`, () =>
@@ -932,6 +1018,10 @@ export async function generatePreviewBookIllustrations(params: {
   const hasCoverCompanionRef = Boolean(
     params.companionAnchorPath && fs.existsSync(params.companionAnchorPath)
   );
+  const coverStyleCardRef =
+    config.storybookStyleRefEnabled && isReadableImageFile(styleConfig.previewImagePath)
+      ? styleConfig.previewImagePath
+      : null;
   const coverFullPrompt = buildIllustrationPrompt({
     scenePrompt: params.coverPrompt,
     visualBible: params.visualBible,
@@ -939,7 +1029,8 @@ export async function generatePreviewBookIllustrations(params: {
     layoutMode: "classic",
     isCover: true,
     hasCompanionRef: hasCoverCompanionRef,
-    hasStyleRef: false,
+    hasStyleRef: Boolean(coverStyleCardRef),
+    styleRefKind: "style_card",
   });
 
   if (!client) {
@@ -954,7 +1045,7 @@ export async function generatePreviewBookIllustrations(params: {
     await verifyAndRepairSceneImage({
       anchorPath: params.anchorPath,
       companionAnchorPath: params.companionAnchorPath,
-      styleRefPath: null,
+      styleRefPath: coverStyleCardRef,
       visualBible: params.visualBible,
       prompt: coverFullPrompt,
       outPath: coverCleanPath,

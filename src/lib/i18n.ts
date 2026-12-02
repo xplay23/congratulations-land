@@ -168,6 +168,8 @@ export const ART_STYLE_META: Record<
     desc: { uk: string; ru: string };
     previewImage: string;
     prompt: string;
+    mediumRuleOverride?: string;
+    negativeRulesOverride?: string;
   }
 > = {
   watercolor: {
@@ -178,7 +180,11 @@ export const ART_STYLE_META: Record<
     },
     previewImage: "/samples/style_watercolor.jpg",
     prompt:
-      "Classic European watercolor and ink children's book illustration with luminous translucent washes, delicate sepia linework, gentle paper grain, and warm sunlit depth",
+      "Classic European hand-painted transparent watercolor and delicate sepia pen-and-ink children's book illustration on textured cold-press watercolor paper, airy translucent wet-on-wet washes with visible pigment blooms and luminous light paper highlights, fine brown ink contour linework, botanical storybook delicacy, bright sunlit palette",
+    mediumRuleOverride:
+      "Translate the subject 100% into a delicate hand-painted transparent watercolor and fine sepia-ink 2D illustration (airy translucent washes letting bright warm white watercolor paper shine through highlights, delicate drawn brown ink outlines around faces, hair, and garments — ZERO thick opaque digital gouache, ZERO heavy oil paint, ZERO 3D CGI, ZERO photorealistic skin).",
+    negativeRulesOverride:
+      "Preserve authentic light transparent watercolor on cold-press paper: NO opaque digital gouache, NO 3D CGI, NO digital moire, NO corduroy bump, NO noisy halftone dots, NO photorealistic skin.",
   },
   "3d_pixar": {
     label: { uk: "3D-мультфільм", ru: "3D-мультфильм" },
@@ -188,7 +194,11 @@ export const ART_STYLE_META: Record<
     },
     previewImage: "/samples/style_3d.jpg",
     prompt:
-      "High-craft stylized 3D animated feature film still, smooth stylized facial proportions, expressive large eyes, soft subsurface scattering, clean sculpted hair strands, cinematic volumetric rim lighting, shallow depth of field",
+      "High-craft stylized 3D animated theatrical feature film still (modern Pixar/Disney 3D CGI aesthetic), smooth sculptural stylized facial proportions with expressive glossy large eyes and warm subsurface scattering, sleek sculpted individual 3D hair strands, crisp modern materials with specular sheen, vibrant high-contrast cinematic key light and volumetric rim lighting, creamy shallow bokeh depth of field",
+    mediumRuleOverride:
+      "Translate the subject 100% into a polished theatrical 3D CGI animated movie character (smooth luminous stylized 3D skin with subtle subsurface scattering, large glossy eyes with crisp catchlights, sculpted silky 3D hair strands, sleek stylized 3D garments — ZERO flat 2D outlines, ZERO needle-felted wool or clay puppet texture, ZERO photorealistic skin pores).",
+    negativeRulesOverride:
+      "Clean polished theatrical 3D CGI render: NO 2D ink outlines, NO needle-felted wool or plasticine clay texture, NO paper grain, NO wavy halftone artifacts.",
   },
   folk_storybook: {
     label: { uk: "Казкова книжкова графіка", ru: "Сказочная книжная графика" },
@@ -198,7 +208,11 @@ export const ART_STYLE_META: Record<
     },
     previewImage: "/samples/style_folk.jpg",
     prompt:
-      "Eastern European folk gouache children's book illustration with rich matte paint, visible painterly brushwork, warm atmospheric lighting, stylized storybook proportions, and embroidered folk motifs",
+      "Classic Eastern European fairytale book graphic illustration (Bilibin-inspired decorative pen-and-ink and rich matte gouache aesthetic), bold crisp dark ink outlines of varied weight defining every character, tree, plank, and silhouette, stylized decorative storybook shapes, deep rich teal, forest green, ochre gold, crimson, and warm cream palette with cool slate-blue shadows, rich folk floral embroidery on the main character's garment and subtle carved ornamental woodwork in architecture",
+    mediumRuleOverride:
+      "Translate the subject 100% into classic Eastern European decorative pen-and-ink and gouache fairytale book graphics (prominent crisp dark ink linework outlining all characters and scenery, rich opaque matte folk gouache fills with stylized simplified shapes and clearly visible folk embroidery on the hero's tunic/coat — ZERO soft lineless airbrushing, ZERO 3D CGI, ZERO photorealistic skin).",
+    negativeRulesOverride:
+      "Crisp decorative pen-and-ink and gouache fairytale book graphics: NO soft lineless digital airbrushing, NO 3D CGI, NO noisy canvas weave or wavy halftone moire, NO photorealistic skin.",
   },
   pencil_gouache: {
     label: { uk: "Олівець та пастель", ru: "Карандаш и пастель" },
@@ -208,7 +222,11 @@ export const ART_STYLE_META: Record<
     },
     previewImage: "/samples/style_pencil.jpg",
     prompt:
-      "Gentle children's picture-book illustration in soft colored pencils and velvety pastel shading on smooth warm cream vellum, sweet simplified storybook character proportions, soft powdery light gradients, delicate pencil outlines, clean smooth matte finish with ZERO noisy canvas bump, ZERO moire, ZERO wavy cross-hatch artifacts, ZERO 3D CGI",
+      "Tender children's picture-book illustration hand-drawn in visible dry colored pencils and soft chalk pastel on warm textured cream drawing paper, distinct fine hand-sketched graphite and colored-pencil outlines with visible delicate directional pencil grain and soft powdery pastel shading, dreamy muted dusty-blue, lavender, cream, and warm golden glow, gentle simplified storybook character faces",
+    mediumRuleOverride:
+      "Translate the subject 100% into a gentle hand-drawn colored-pencil and dry chalk pastel 2D illustration (visible fine pencil sketch outlines, delicate dry colored-pencil shading grain and soft velvety chalk pastel gradients on warm paper — ZERO thick opaque gouache, ZERO heavy black ink, ZERO 3D CGI, ZERO photorealistic skin).",
+    negativeRulesOverride:
+      "Soft dry colored-pencil and chalk pastel on warm drawing paper: NO opaque digital gouache, NO heavy black comic outlines, NO 3D CGI, NO digital moire or noisy halftone ripple, NO photorealistic photo collage.",
   },
   "2d_animation": {
     label: { uk: "Тепла 2D-анімація", ru: "Тёплый 2D-мультфильм" },
@@ -218,7 +236,11 @@ export const ART_STYLE_META: Record<
     },
     previewImage: "/samples/style_2d.jpg",
     prompt:
-      "Warm hand-drawn 2D animated feature film frame (classic theatrical Studio Ghibli-inspired 2D cel animation aesthetic), crisp clean dark ink cel linework, clean flat cel-shading with soft sunlit highlights, clean smooth hand-painted background scenery, ZERO 3D CGI rendering, ZERO noisy canvas weave, ZERO wavy paper ripple",
+      "Classic theatrical hand-drawn 2D cel-animated feature film frame (Studio Ghibli-inspired 2D animation aesthetic), crisp uniform dark ink cel linework on characters and props, clean two-tone flat cel-shading with sharp shadow shapes and bright sunlit rim highlights, clean luminous hand-painted anime-style sky with crisp sculptural cumulus clouds and vivid clear scenic background",
+    mediumRuleOverride:
+      "Translate the subject 100% into a crisp hand-drawn 2D cel-animated movie character (clean uniform dark ink outlines, simplified expressive 2D anime-storybook features, flat two-tone cel-shaded fills with sharp shadow edges — ZERO soft airbrushed 3D shading, ZERO painterly oil/gouache brushwork on characters, ZERO 3D CGI, ZERO photorealistic skin).",
+    negativeRulesOverride:
+      "Crisp theatrical 2D cel animation frame: NO 3D CGI rendering, NO soft painterly blending on characters, NO canvas weave, NO fuzzy felt or clay texture, NO wavy paper ripple.",
   },
   claymation: {
     label: { uk: "Пластилін і повсть", ru: "Пластилин и войлок" },
@@ -228,7 +250,11 @@ export const ART_STYLE_META: Record<
     },
     previewImage: "/samples/style_clay.jpg",
     prompt:
-      "Charming stop-motion claymation and needle-felted wool miniature diorama still, characters MUST have simplified stylized sculpted matte plasticine clay heads and hands (smooth matte clay skin, round glossy bead-like doll eyes, simple sculpted clay nose and rosy cheeks, never photorealistic human skin), miniature knitted and stitched felt outfits, cozy handcrafted tabletop miniature set, warm softbox studio lighting, shallow depth of field",
+      "Tactile handcrafted stop-motion claymation and needle-felted wool miniature tabletop diorama photograph (Aardman / Laika handmade miniature craft aesthetic), characters MUST be miniature hand-sculpted matte plasticine clay puppets with slightly matte hand-molded clay heads and hands showing subtle handmade modeling contours, small round glossy black-and-white bead doll eyes, rounded clay button noses and rosy cheeks, chunky hand-knitted yarn and thick fuzzy stitched wool felt outfits with visible thread stitches, handcrafted miniature wood and clay props on a real tabletop diorama set with strong macro tilt-shift shallow depth of field and cozy studio softbox lighting",
+    mediumRuleOverride:
+      "Translate the subject 100% into a handcrafted stop-motion plasticine clay and needle-felted wool miniature puppet (clearly hand-sculpted matte plasticine clay head and hands with visible handmade charm, round glossy bead doll eyes, thick fuzzy needle-felted wool and chunky knitted yarn outfit with visible stitches — NEVER smooth Pixar 3D CGI plastic skin, NEVER 2D illustration, NEVER photorealistic human skin).",
+    negativeRulesOverride:
+      "Real handcrafted tabletop miniature puppet diorama look: NO smooth sleek Pixar 3D CGI skin, NO flat 2D drawing or ink outlines, NO full-scale real-world scenery, NO digital halftone moire.",
   },
 };
 

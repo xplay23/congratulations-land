@@ -81,6 +81,7 @@ export function StorybookStyleTester() {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
+          slug,
           stylePrompt,
           mediumPreset,
           mediumRuleOverride,

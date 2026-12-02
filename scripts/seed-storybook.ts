@@ -60,6 +60,7 @@ async function ensureSampleMedia(
 }
 
 async function main() {
+  const updateStylesFlag = process.argv.includes("--update-styles");
   const payload = await getPayload();
   const baseline = buildStaticStorybookRuntimeConfig();
 
@@ -86,6 +87,7 @@ async function main() {
 
   // 2. Seed StorybookStyles collection (uk + ru)
   let stylesCreated = 0;
+  let stylesUpdated = 0;
   let stylesSkipped = 0;
   for (const style of baseline.styles) {
     const existing = await payload.find({
@@ -95,7 +97,22 @@ async function main() {
     });
 
     if (existing.docs.length > 0) {
-      stylesSkipped += 1;
+      if (updateStylesFlag) {
+        const docId = (existing.docs[0] as { id: string | number }).id;
+        await payload.update({
+          collection: "storybook-styles" as never,
+          id: docId,
+          data: {
+            stylePrompt: style.stylePrompt,
+            mediumPreset: style.mediumPreset,
+            mediumRuleOverride: style.mediumRuleOverride || "",
+            negativeRulesOverride: style.negativeRulesOverride || "",
+          } as never,
+        });
+        stylesUpdated += 1;
+      } else {
+        stylesSkipped += 1;
+      }
       continue;
     }
 
@@ -123,6 +140,8 @@ async function main() {
         sortOrder: style.sortOrder,
         stylePrompt,
         mediumPreset: style.mediumPreset,
+        mediumRuleOverride: style.mediumRuleOverride || "",
+        negativeRulesOverride: style.negativeRulesOverride || "",
       } as never,
     });
 
@@ -140,7 +159,7 @@ async function main() {
     stylesCreated += 1;
   }
   console.log(
-    `[seed-storybook] storybook-styles: created=${stylesCreated}, skipped=${stylesSkipped}`
+    `[seed-storybook] storybook-styles: created=${stylesCreated}, updated=${stylesUpdated}, skipped=${stylesSkipped}`
   );
 
   // 3. Seed StorybookConfig global (uk + ru)
@@ -349,6 +368,14 @@ async function main() {
     });
 
     console.log("[seed-storybook] storybook-config: seeded (uk + ru)");
+  } else if (updateStylesFlag) {
+    await payload.updateGlobal({
+      slug: "storybook-config" as never,
+      data: {
+        promptDirectorSystem: baseline.prompts.directorSystem,
+      } as never,
+    });
+    console.log("[seed-storybook] storybook-config: updated promptDirectorSystem (--update-styles)");
   } else {
     console.log("[seed-storybook] storybook-config: already populated, skipped");
   }

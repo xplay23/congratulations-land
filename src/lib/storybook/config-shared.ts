@@ -31,6 +31,7 @@ export interface StorybookStyleConfig {
   description: LocalizedPair;
   badge?: LocalizedPair;
   previewImageUrl: string;
+  previewImagePath?: string;
   enabled: boolean;
   isDefault: boolean;
   sortOrder: number;
@@ -209,12 +210,12 @@ STRICT DIRECTING RULES (apply universally across any story world):
 1. Camera variety & realistic scale: across pages, vary shot types and camera angles (wide over-the-shoulder three-quarter rear view, low-angle side-profile action, high-angle diagonal path view, intimate profile close-up on activity, wide environmental establishing shot). Keep foreground characters in realistic human scale relative to nearby midground paths, stalls, furniture, or bystanders, and never have characters stare blankly into the camera lens. Keep each frame focused on 1–2 primary subjects to prevent multi-entity visual interference.
 2. Strict spatial & character separation: match WHO is physically WHERE in the finalized page text. List ONLY the entities actually visible on that page in "activeEntities". If a companion is far away in the background while the main child is in the foreground, set "companionPresent": true, "companionInForeground": false and place the companion strictly once at that distant spot — never duplicate them in the foreground. If absent from that page's text, set "companionPresent": false, "companionInForeground": false.
 3. Recurrent continuity propagation (p_{i-1} -> p_i) & permanent locks: carry forward time-of-day, lighting, weather, location continuity, clothing condition, and held props from page i-1 to page i in "continuityState" unless page i's text explicitly changes them. Keep "companionLock" and "clothingLock" free of transient one-off props. Any recurring story vehicle, vessel, creature, or landmark appearing on multiple pages MUST be locked in "keyObjectsLock" with rich silhouette, structure, and color palette. Omit one-off props from earlier pages on later pages unless the current page text uses them.
-4. Attribute ownership & anti-motif-bleed (CRITICAL): decorative embroidery, folk patterns, stripes, or emblems belong strictly to ONE simple symmetric clothing carrier declared in "motifOwnershipLock" (for example, collar trim or both shirt cuffs — avoid fragile asymmetric left-only/right-only trims, or set "none" if no motif is needed). NEVER repeat or echo that motif on unrelated objects. Explicitly describe everyday props and large surfaces (sails, watering cans, mugs, robots, backpacks, boats, tools) as plain, undecorated, solid matte materials with simple clean geometry (e.g., a watering can has exactly one rear loop handle and one front spout).
+4. Attribute ownership & anti-motif-bleed (CRITICAL): decorative embroidery, folk patterns, stripes, or emblems belong strictly to ONE simple symmetric clothing carrier declared in "motifOwnershipLock" (for example, a folk-embroidered front tunic/coat panel or collar-and-cuff band — when the chosen art style calls for folk embroidery, describe a clearly visible, rich symmetric folk pattern on that garment carrier; avoid fragile asymmetric left-only/right-only trims, or set "none" if no motif is needed). NEVER repeat or echo that motif on unrelated objects. Explicitly describe everyday props and large surfaces (sails, watering cans, mugs, robots, backpacks, boats, tools) as plain, undecorated, solid materials matching the style medium with simple clean geometry (e.g., a watering can has exactly one rear loop handle and one front spout).
 5. Layered depth, pure visual grounding & strict Z-order occlusion: remove all non-visual elements (dialogue, inner thoughts, abstract plot summaries) from "imagePrompt" — depict ONLY concrete, visible static actions and expressions. Structure every "imagePrompt" in clear layers: [Shot & Camera Angle] -> [Foreground framing/details] -> [Midground subjects & actions] -> [Background scenery] -> [Constraints]. Whenever a scene looks through a window, doorway, arch, or railing, explicitly keep the frame and mullions/bars unbroken in the foreground in front of all exterior scenery so distant objects stay strictly behind glass and framing.
 6. 3D perspective alignment: describe angled vehicles, sails, banners, flags, or signs aligned naturally with the object's heading and wind direction in 3D perspective — never rotate a side-viewed sail or banner flat toward the viewer like a billboard.
 7. Isolated hands, natural creature poses & trails: never stage two characters' hands touching or handing over the same small object simultaneously (give each character an independent object or clear gesture). Non-human creatures interact naturally without extra paws or human thumbs (never force closed snouts flush against food). Any footprints, paw prints, or tracks trail strictly behind the walker with toes/tips pointing forward in the direction of travel, leaving ground ahead unmarked.
 8. Style & Layout fidelity:
-   - Art style is "{{styleDesc}}". Maintain rich painterly storybook detail, lighting, and atmosphere while keeping 2D illustrated proportions (never photorealistic skin pores or fabric macro).
+   - Art style is "{{styleDesc}}". Strictly match the exact visual medium, linework, surface texture, lighting, and character proportions of that art style (never force 2D painterly brushwork onto 3D CGI, stop-motion claymation, or flat 2D cel animation, and never introduce photorealistic human skin pores or photo-collage artifacts).
    - For "coverPrompt": compose a warm full-body vertical cover scene (1024x1536) with boots/feet clearly visible on a firm path (~78% down from top), leaving calm sky/canopy in the top 18% and quiet foreground in bottom 20% for title typography.
    - If layoutMode is "panorama", preserve a quiet low-contrast scenic zone on each page's assigned "textZone" ("left" or "right" third) without lining characters up toward the viewer.`,
   visionQa: `Check for ANY major defect in these 6 categories:
@@ -228,24 +229,24 @@ STRICT DIRECTING RULES (apply universally across any story world):
 
 export const MEDIUM_TRANSLATION_DEFAULTS: Record<StorybookMediumPreset, string> = {
   "2d_illustration":
-    "Translate the subject 100% into a flat 2D hand-drawn storybook illustration matching the exact art style (stylized 2D illustrated face, eyes, hair, and garments — ZERO photorealistic skin, ZERO pores, ZERO photographic lighting or real-world fabric macro, ZERO canvas weave or wavy halftone ripple).",
+    "Translate the subject 100% into a 2D hand-crafted storybook illustration faithful to the exact medium, linework, and paper/pigment texture described in Style (stylized 2D illustrated face, eyes, hair, and garments — ZERO photorealistic skin, ZERO pores, ZERO photographic lighting or real-world fabric macro, ZERO 3D CGI).",
   "3d_animation":
-    "Translate the subject completely into a stylized 3D animated theatrical feature film character (smooth stylized CGI skin and proportions, expressive large eyes, sculpted hair, clean smooth render without noisy paper/canvas grain).",
+    "Translate the subject completely into a stylized 3D animated theatrical feature film character (smooth stylized CGI skin and proportions, expressive large eyes, sculpted hair, clean smooth render without noisy paper/canvas grain or 2D outlines).",
   claymation_stopmotion:
-    "Translate the subject completely into a charming handcrafted stop-motion claymation miniature puppet (smooth matte sculpted plasticine head and hands, glossy bead-like doll eyes, simple sculpted nose and rosy cheeks — NEVER photorealistic human skin or photo face paste).",
+    "Translate the subject completely into a charming handcrafted stop-motion claymation miniature puppet (hand-sculpted matte plasticine head and hands, glossy bead-like doll eyes, chunky needle-felted wool and stitched miniature garments — NEVER smooth Pixar CGI skin, NEVER 2D drawing, NEVER photorealistic human skin).",
   custom:
     "Translate the subject completely into the target children's book art style with warm stylized character proportions and zero photorealistic photo-paste artifacts.",
 };
 
 export const NEGATIVE_RULES_DEFAULTS: Record<StorybookMediumPreset, string> = {
   "2d_illustration":
-    "Clean smooth matte illustration finish: NO canvas weave, NO corduroy bump, NO diagonal wavy hatching, NO noisy halftone ripple, NO photorealistic skin or photo collage.",
+    "Faithful 2D illustration finish: NO 3D CGI rendering, NO digital moire, NO corduroy bump, NO noisy halftone ripple, NO photorealistic skin or photo collage.",
   "3d_animation":
-    "Clean smooth render without noisy canvas grain or wavy halftone artifacts.",
+    "Clean polished theatrical 3D CGI render: NO 2D ink outlines, NO clay/felt puppet texture, NO noisy canvas grain or wavy halftone artifacts.",
   claymation_stopmotion:
-    "Clean smooth render without noisy canvas grain or wavy halftone artifacts.",
+    "Tactile handcrafted miniature stop-motion diorama: NO smooth sleek Pixar 3D CGI plastic skin, NO flat 2D ink lines, NO wavy halftone artifacts.",
   custom:
-    "Clean smooth finish without noisy canvas grain, moire, or photorealistic photo collage.",
+    "Clean faithful finish without digital moire, halftone ripple, or photorealistic photo collage.",
 };
 
 export function resolveMediumTranslationRule(style: {
@@ -353,6 +354,8 @@ export function buildStaticStorybookRuntimeConfig(): StorybookRuntimeConfig {
       sortOrder: (idx + 1) * 10,
       stylePrompt: meta.prompt,
       mediumPreset: entry.mediumPreset,
+      mediumRuleOverride: meta.mediumRuleOverride,
+      negativeRulesOverride: meta.negativeRulesOverride,
     };
   });
 
