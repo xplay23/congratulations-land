@@ -29,7 +29,7 @@
 - **Примеры на витрине:** вкладка оживления фото на главной и галерея на странице услуги управляются через Payload. Ссылка на оригинал поддерживает разные сайты и публикуется с `rel="nofollow"`. См. [docs/PHOTO_ANIMATION.md](docs/PHOTO_ANIMATION.md).
 - **Следующий этап:**
   1. Завершить юридические страницы отдельным исполнителем и проверить оплату, выдачу файлов и чеков на целевом окружении. [Подготовка базы и проверка запуска](docs/README.md#подготовка-существующей-базы-к-запуску).
-  2. При выкатке редизайна на production синхронизировать локальные правки в PostgreSQL (`services.fallback_image_url`, переводы `uk`-локали `ozhyvyty-foto` и обновлённый `home_template`). [Передача работы](docs/FRONTEND_REDESIGN_HANDOFF.md).
+  2. **Деплой редизайна и стилей сказок на production:** ветка `main` запушена в `origin/main`, а данные в боевом Payload CMS (`home_template` `uk`+`ru`, все 6 `storybook_styles` и `storybook_config.promptDirectorSystem`) **уже синхронизированы по REST API** (схема БД не менялась, `PAYLOAD_DB_PUSH: "false"`). Осталось только пересобрать и перезапустить контейнер `web` на хостинге из `origin/main` и пройти смоук-проверку. [Инструкция для деплоя](docs/FRONTEND_REDESIGN_HANDOFF.md).
 - **ИИ-помощник:** угловой виджет Екатерины с ответами на двух языках, каталогом и FAQ из Payload, контекстом формы и проверкой доступа к заказу. [Настройка и выкатка](docs/AI_ASSISTANT.md).
 - **Исследования и архив (`_research/`, в `.gitignore`):** тестовые стенды Этапа 2 (`_research/story-spark-ai/`, `_research/storyspark-clickermonkey/`) и устаревшие 5–8-минутные концепты, `STORYBOARD_AND_SCRIPT.md` и 40–44-клиповые пакеты (`_research/_archive/legacy_docs/`, `_research/_archive/our_poject/` и др.) изолированы в gitignored-папке `_research/`.
 
