@@ -7,7 +7,6 @@ import {
 } from "@/lib/settings";
 import { attachSessionCookie, getOrCreateSessionId } from "@/lib/session";
 import { getCmsServiceBySlug, getCmsVariationBySlug } from "@/lib/cms-content";
-import { runVideoPipeline } from "@/lib/video/pipeline";
 import { getPublicVideoTemplateConfig } from "@/lib/video/public-template";
 import { validateDynamicVideoSubmission } from "@/lib/video/form-config";
 import type { ChildGender, VideoOrderPayload } from "@/lib/types";
@@ -170,12 +169,10 @@ export async function POST(req: NextRequest) {
       retentionDays: limits.orderRetentionDays,
     });
 
-    void runVideoPipeline(order.id, payload);
-
     const res = NextResponse.json({ orderId: order.id, status: order.status });
     return attachSessionCookie(res, sessionId, isNew);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed creating video order";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("[orders/video] Failed creating video order", err);
+    return NextResponse.json({ error: "Failed creating video order" }, { status: 500 });
   }
 }

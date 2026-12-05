@@ -4,10 +4,9 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import {
   completeOrderGeneration,
-  failOrderGeneration,
   updateOrderProgress,
 } from "@/lib/db";
-import { deleteUploadFile, getOrderDirs, resolveUploadPath } from "@/lib/storage";
+import { getOrderDirs, resolveVideoInput } from "@/lib/storage";
 import { AiCostTracker } from "@/lib/ai-cost";
 import { getCmsAiConfig, type CmsAiRuntimeConfig } from "@/lib/cms-ai-config";
 import { getCmsVariationBySlug } from "@/lib/cms-content";
@@ -131,24 +130,7 @@ async function createWatermarkedPreviewVideo(
     "-movflags",
     "+faststart",
     previewMp4Path,
-  ]);
-}
-
-function collectAllUploadIds(payload: VideoOrderPayload): string[] {
-  const ids = new Set<string>();
-  if (payload.photoUploadId) ids.add(payload.photoUploadId);
-  if (payload.uploads) {
-    for (const id of Object.values(payload.uploads)) {
-      if (id) ids.add(id);
-    }
-  }
-  return Array.from(ids);
-}
-
-function deleteAllOrderUploads(payload: VideoOrderPayload): void {
-  for (const id of collectAllUploadIds(payload)) {
-    deleteUploadFile(id);
-  }
+  ], { timeout: 120_000 });
 }
 
 async function runTemplateVideoPipeline(opts: {
@@ -186,7 +168,7 @@ async function runTemplateVideoPipeline(opts: {
   );
 
   for (const [key, uploadId] of uploadEntries) {
-    const resolved = resolveUploadPath(uploadId);
+    const resolved = resolveVideoInput(orderId, uploadId);
     if (!resolved) {
       throw new Error(`Uploaded photo for field "${key}" was not found or expired`);
     }
@@ -265,9 +247,6 @@ async function runTemplateVideoPipeline(opts: {
     outPath: cleanVideoPath,
   });
 
-  // Delete ALL uploaded user photos immediately after baking into clean MP4
-  deleteAllOrderUploads(payload);
-
   await updateOrderProgress(orderId, "video_preview", 85);
   await createWatermarkedPreviewVideo(cleanVideoPath, previewVideoPath);
 
@@ -328,7 +307,7 @@ export async function runVideoPipeline(
       throw new Error(`Pilot assembly script not found at ${assembleScript}`);
     }
 
-    const photoPath = resolveUploadPath(payload.photoUploadId);
+    const photoPath = resolveVideoInput(orderId, payload.photoUploadId);
     if (!photoPath) {
       throw new Error("Uploaded child photo was not found or expired");
     }
@@ -423,8 +402,6 @@ export async function runVideoPipeline(
         timeout: 180_000,
       }
     );
-    deleteAllOrderUploads(payload);
-
     await updateOrderProgress(orderId, "video_preview", 85);
     await createWatermarkedPreviewVideo(cleanVideoPath, previewVideoPath);
 
@@ -436,14 +413,9 @@ export async function runVideoPipeline(
     };
 
     await completeOrderGeneration(orderId, result);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Video assembly failed";
-    console.error(`[video:${orderId}]`, err);
-    await failOrderGeneration(orderId, message);
   } finally {
     await costTracker.flushToOrder(orderId).catch((e) => {
       console.error(`[video:${orderId}] cost flush error:`, e);
     });
-    deleteAllOrderUploads(payload);
   }
 }

@@ -53,7 +53,6 @@ interface OrderView {
   progressStep: string;
   progressLabel: string;
   progressPercent: number;
-  errorMessage?: string | null;
   payload: Record<string, unknown>;
   result: {
     generationStage?: "preview_partial" | "finalizing" | "complete";
@@ -714,16 +713,6 @@ export default function OrderPage() {
             </>
           )}
 
-          {order.errorMessage && (
-            <details className="border-t border-[var(--color-rule-2)] pt-3 text-xs text-[var(--color-muted)]">
-              <summary className="cursor-pointer select-none font-medium hover:text-[var(--color-ink)]">
-                {isUk ? "Технічні деталі" : "Технические детали"}
-              </summary>
-              <p className="mt-2 rounded-xl bg-[var(--color-paper)] p-3 font-mono text-[11px] text-[var(--color-ink-2)]">
-                {order.errorMessage}
-              </p>
-            </details>
-          )}
         </div>
 
         <p className="text-center font-mono text-[11px] text-[var(--color-muted)]">

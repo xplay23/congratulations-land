@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import sharp from "sharp";
+import type { VideoOrderPayload } from "./types";
 
 const STORAGE_ROOT = path.resolve(process.cwd(), "storage");
 const UPLOADS_DIR = path.join(STORAGE_ROOT, "uploads");
@@ -93,6 +94,41 @@ export function resolveUploadPath(uploadId?: string): string | null {
     return null;
   }
   return candidate;
+}
+
+function videoUploadIds(payload: VideoOrderPayload): string[] {
+  return [...new Set([payload.photoUploadId, ...Object.values(payload.uploads ?? {})])]
+    .filter((id): id is string => Boolean(id));
+}
+
+function videoInputDir(orderId: string): string {
+  return path.join(ORDERS_DIR, assertSafeId(orderId), "inputs");
+}
+
+export function stageVideoInputs(orderId: string, payload: VideoOrderPayload): void {
+  const ids = videoUploadIds(payload);
+  if (!ids.length) return;
+  const dir = videoInputDir(orderId);
+  ensureDir(dir);
+  for (const id of ids) {
+    const source = resolveUploadPath(id);
+    if (!source) throw new Error("A video input photo is no longer available");
+    fs.copyFileSync(source, path.join(dir, `${id}.png`));
+  }
+}
+
+export function resolveVideoInput(orderId: string, uploadId?: string): string | null {
+  if (!uploadId) return null;
+  const file = path.join(videoInputDir(orderId), `${assertSafeId(uploadId)}.png`);
+  return fs.existsSync(file) ? file : null;
+}
+
+export function deleteVideoInputs(orderId: string): void {
+  fs.rmSync(videoInputDir(orderId), { recursive: true, force: true });
+}
+
+export function deleteVideoUploads(payload: VideoOrderPayload): void {
+  for (const id of videoUploadIds(payload)) deleteUploadFile(id);
 }
 
 /**

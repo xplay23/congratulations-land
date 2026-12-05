@@ -1,5 +1,30 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const dedicatedVideoWorker = process.env.VIDEO_WORKER === "true";
+  if (dedicatedVideoWorker) {
+    const { getDb } = await import("./lib/db");
+    await getDb();
+  }
+  if (dedicatedVideoWorker || (process.env.NODE_ENV === "development" && process.env.VIDEO_WORKER !== "false")) {
+    const runtime = globalThis as typeof globalThis & { videoWorkerTimer?: NodeJS.Timeout };
+    if (!runtime.videoWorkerTimer) {
+      const { processNextVideoJob } = await import("./lib/video/worker");
+      const poll = async () => {
+        let processed = false;
+        try {
+          processed = await processNextVideoJob();
+        } catch (error) {
+          console.error("[video-worker] Queue poll failed", error);
+        } finally {
+          runtime.videoWorkerTimer = setTimeout(poll, processed ? 0 : 2000);
+          runtime.videoWorkerTimer.unref();
+        }
+      };
+      runtime.videoWorkerTimer = setTimeout(poll, 0);
+      runtime.videoWorkerTimer.unref();
+    }
+  }
+  if (dedicatedVideoWorker) return;
   const { tickPhotoOrders } = await import("./lib/photo-animation/orders");
   const runtime = globalThis as typeof globalThis & {
     photoOrderTimer?: NodeJS.Timeout;

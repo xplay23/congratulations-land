@@ -150,7 +150,6 @@ export async function GET(
       progressStep: order.progressStep,
       progressLabel: getProgressLabel(order.progressStep, order.lang),
       progressPercent: order.progressPercent,
-      errorMessage: order.errorMessage,
       payload: order.payload,
       result: safeResult,
       aiEditsUsed: order.aiEditsUsed,
@@ -173,7 +172,7 @@ export async function GET(
       updatedAt: order.updatedAt,
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed loading order";
-    return NextResponse.json({ error: msg }, { status: 400 });
+    console.error("[orders] Failed loading order", err);
+    return NextResponse.json({ error: "Failed loading order" }, { status: 400 });
   }
 }

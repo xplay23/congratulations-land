@@ -45,11 +45,17 @@ fi
 candidate=$(mktemp .release.env.XXXXXX)
 revision_file=$(mktemp .source-commit.XXXXXX)
 switch_started=0
+previous_worker=$(compose release.env ps -q video-worker 2>/dev/null || true)
 finish() {
   local status=$?
   if (( switch_started )); then
     echo "Deployment interrupted or verification failed. Restoring $previous_image." >&2
-    compose release.env up -d --no-deps --pull never --wait --wait-timeout 110 web || status=1
+    if [[ -n $previous_worker ]]; then
+      compose release.env up -d --no-deps --pull never --wait --wait-timeout 110 web video-worker || status=1
+    else
+      compose "$candidate" stop video-worker || status=1
+      compose release.env up -d --no-deps --pull never --wait --wait-timeout 110 web || status=1
+    fi
   fi
   rm -f -- "$candidate" "$revision_file"
   exit "$status"
@@ -61,6 +67,10 @@ trap 'exit 143' TERM
 sed "s|^APP_IMAGE=.*|APP_IMAGE=$image|" release.env > "$candidate"
 printf '%s\n' "$sha" > "$revision_file"
 compose "$candidate" config -q
+compose "$candidate" config --services | grep -Fxq video-worker || {
+  echo "Install the release's production Compose configuration before deploying the video queue." >&2
+  exit 1
+}
 compose "$candidate" config --images web | grep -Fxq "$image"
 cp -p release.env "$release_dir/release.env.previous"
 
@@ -86,7 +96,7 @@ smoke() {
 }
 
 switch_started=1
-compose "$candidate" up -d --no-deps --pull never --wait --wait-timeout 110 web
+compose "$candidate" up -d --no-deps --pull never --wait --wait-timeout 110 web video-worker
 for ((attempt=1; attempt<=15; attempt++)); do
   [[ $(http_status /) != 200 ]] || break
   sleep 3

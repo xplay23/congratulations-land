@@ -46,6 +46,33 @@ services:
       traefik.http.routers.videovitannya-platform.tls.certresolver: letsencrypt-http
       traefik.http.routers.videovitannya-platform.service: videovitannya-platform
       traefik.http.services.videovitannya-platform.loadbalancer.server.port: "3000"
+  video-worker:
+    image: ${APP_IMAGE:?APP_IMAGE must identify the release}
+    restart: unless-stopped
+    init: true
+    command: ["node", "node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1"]
+    env_file: .env.production
+    environment:
+      NODE_ENV: production
+      PAYLOAD_DB_PUSH: "false"
+      VIDEO_WORKER: "true"
+      OP_PG_POOL_MAX: "4"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - storage:/app/storage
+      - media:/app/public/media
+    networks: [backend]
+    mem_limit: ${VIDEO_WORKER_MEMORY:-3g}
+    cpus: 2
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
 networks:
   backend:
   application:

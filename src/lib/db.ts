@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { Pool } from "pg";
-import { deleteOrderDirectory } from "./storage";
+import { deleteOrderDirectory, deleteVideoUploads, stageVideoInputs } from "./storage";
 import type {
   Lang,
   OrderAiCost,
@@ -45,6 +45,7 @@ async function ensureSchema(pool: Pool): Promise<void> {
   if (!globalThis.__videovitannyaOpSchemaReady) {
     globalThis.__videovitannyaOpSchemaReady = (async () => {
       await pool.query(`
+        SELECT pg_advisory_xact_lock(387214, 1);
         CREATE SCHEMA IF NOT EXISTS app;
 
         CREATE TABLE IF NOT EXISTS app.orders (
@@ -73,6 +74,14 @@ async function ensureSchema(pool: Pool): Promise<void> {
           created_at TIMESTAMPTZ NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS app.video_jobs (
+          order_id TEXT PRIMARY KEY REFERENCES app.orders(id) ON DELETE CASCADE,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          enqueued_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_app_video_jobs_queue ON app.video_jobs(enqueued_at, order_id);
 
         CREATE TABLE IF NOT EXISTS app.email_auth_tokens (
           id TEXT PRIMARY KEY,
@@ -237,13 +246,28 @@ export async function createOrder(params: {
     params.aiEditsLimit ?? Number(process.env.MAX_AI_EDITS_PER_BOOK || "3");
   const nowIso = now.toISOString();
 
+  const videoPayload = params.productType === "video" ? (params.payload as VideoOrderPayload) : undefined;
+  if (videoPayload) {
+    try {
+      stageVideoInputs(id, videoPayload);
+    } catch (error) {
+      deleteOrderDirectory(id);
+      throw error;
+    }
+  }
   const res = await pool.query<RawOrderRow>(
-    `INSERT INTO app.orders (
+    `WITH created AS (
+    INSERT INTO app.orders (
       id, session_id, product_type, lang, status, progress_step, progress_percent,
       payload_json, ai_edits_used, ai_edits_limit, price_kopiykas,
       access_token, expires_at, created_at, updated_at
     ) VALUES ($1, $2, $3, $4, 'generating', 'queued', 5, $5::jsonb, 0, $6, $7, $8, $9, $10, $11)
-    RETURNING *`,
+    RETURNING *
+    ), queued AS (
+      INSERT INTO app.video_jobs (order_id)
+      SELECT id FROM created WHERE product_type = 'video'
+    )
+    SELECT * FROM created`,
     [
       id,
       params.sessionId,
@@ -257,10 +281,19 @@ export async function createOrder(params: {
       nowIso,
       nowIso,
     ]
-  );
+  ).catch(async (error) => {
+    if (videoPayload) {
+      // A connection failure can leave the outcome of the insert unknown.
+      const created = await pool.query("SELECT 1 FROM app.orders WHERE id = $1", [id])
+        .catch(() => null);
+      if (created?.rowCount === 0) deleteOrderDirectory(id);
+    }
+    throw error;
+  });
 
   const created = res.rows[0];
   if (!created) throw new Error("Failed to read created order");
+  if (videoPayload) deleteVideoUploads(videoPayload);
   return mapRow(created);
 }
 
