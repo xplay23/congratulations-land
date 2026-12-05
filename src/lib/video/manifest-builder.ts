@@ -59,6 +59,8 @@ export interface AssembleRunResult {
   buildSec: number;
   shotStarts: Record<string, number>;
   warnings: string[];
+  stageSeconds?: Record<string, number>;
+  clipCache?: { hits: number; misses: number };
 }
 
 export function getAssembleVideoScriptPath(): string {
@@ -375,6 +377,9 @@ export async function runAssembleVideoScript(opts: {
   }
   if (opts.keepWork) {
     args.push("--keep-work");
+  }
+  if (process.env.VIDEO_CLIP_CACHE !== "false") {
+    args.push("--clip-cache-dir", path.resolve(process.cwd(), "storage", "video-clip-cache"));
   }
 
   const { stdout } = await execFileAsync("python", args, {

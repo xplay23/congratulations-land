@@ -193,6 +193,7 @@ async function runTemplateVideoPipeline(opts: {
 
   const dynamicAudioByLineId: Record<string, string> = {};
   let modeUsed: VideoResult["modeUsed"] = "real_ffmpeg_demo_audio";
+  const ttsStart = performance.now();
 
   if (hasElevenLabs) {
     for (const shot of timeline.shots) {
@@ -221,9 +222,11 @@ async function runTemplateVideoPipeline(opts: {
       }
     }
   }
+  const ttsSeconds = Math.round(performance.now() - ttsStart) / 1_000;
 
   await updateOrderProgress(orderId, "video_render", 50);
 
+  const manifestStart = performance.now();
   const { manifest, resolvedScriptLines, personalizedScriptLines } =
     await buildAssembleManifestFromTemplate({
       template,
@@ -234,6 +237,7 @@ async function runTemplateVideoPipeline(opts: {
       uploadPaths,
       dynamicAudioByLineId,
     });
+  const manifestSeconds = Math.round(performance.now() - manifestStart) / 1_000;
 
   const cleanVideoFile = "video_clean.mp4";
   const previewVideoFile = "video_preview.mp4";
@@ -248,7 +252,16 @@ async function runTemplateVideoPipeline(opts: {
   });
 
   await updateOrderProgress(orderId, "video_preview", 85);
+  const previewStart = performance.now();
   await createWatermarkedPreviewVideo(cleanVideoPath, previewVideoPath);
+  console.info(`[video:${orderId}] Render timings`, {
+    ttsSeconds,
+    manifestSeconds,
+    buildSeconds: runRes.buildSec,
+    ...runRes.stageSeconds,
+    previewSeconds: Math.round(performance.now() - previewStart) / 1_000,
+    clipCache: runRes.clipCache,
+  });
 
   const scriptLinesOut =
     Object.keys(personalizedScriptLines).length > 0

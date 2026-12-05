@@ -1,18 +1,23 @@
 import argparse
+import hashlib
 import json
 import math
+import os
 import random
 import shutil
 import subprocess
 import time
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD_DIR = ROOT / "build"
+CLIP_CACHE_MAX_BYTES = 512 * 1024 * 1024
+CLIP_CACHE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60
 
 DUCKING_PRESETS = {
     "gentle": "threshold=0.018:ratio=3.5:attack=120:release=450:knee=6",
@@ -51,6 +56,88 @@ def probe_duration(path: Path) -> float:
         text=True,
     ).strip()
     return float(out)
+
+
+def file_digest(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def static_clip_cache_key(
+    shot: dict[str, Any],
+    source_digest: str,
+    renderer: str,
+    width: int,
+    height: int,
+    fps: int,
+    duration: float,
+) -> str:
+    # Voice lines are mixed after the picture is assembled. Speech-dependent
+    # durations and photo/caption overlays are excluded before calling this.
+    config = {
+        key: value
+        for key, value in shot.items()
+        if key not in {"id", "key", "videoPath", "voiceLines", "overlays", "transitionIn"}
+    }
+    material = json.dumps(
+        [renderer, source_digest, width, height, fps, duration, config],
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(material.encode()).hexdigest()
+
+
+def restore_cached_clip(cached: Path, output: Path) -> float | None:
+    try:
+        shutil.copyfile(cached, output)
+        duration = probe_duration(output)
+        if math.isfinite(duration) and duration > 0:
+            try:
+                os.utime(cached)
+            except OSError:
+                pass
+            return duration
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        pass
+    return None
+
+
+def publish_cached_clip(output: Path, cached: Path) -> None:
+    temporary = cached.with_suffix(f".{uuid4().hex}.tmp")
+    try:
+        shutil.copyfile(output, temporary)
+        os.replace(temporary, cached)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def prune_clip_cache(cache_dir: Path) -> None:
+    entries = []
+    cutoff = time.time() - CLIP_CACHE_MAX_AGE_SECONDS
+    for entry in cache_dir.iterdir():
+        if entry.suffix not in {".mkv", ".tmp"}:
+            continue
+        try:
+            stat = entry.stat()
+            if stat.st_mtime < cutoff:
+                entry.unlink()
+            elif entry.suffix == ".mkv":
+                entries.append((stat.st_mtime, stat.st_size, entry))
+        except OSError:
+            continue
+
+    size = sum(entry[1] for entry in entries)
+    for _, entry_size, entry in sorted(entries):
+        if size <= CLIP_CACHE_MAX_BYTES:
+            break
+        try:
+            entry.unlink()
+            size -= entry_size
+        except OSError:
+            continue
 
 
 def has_audio_stream(path: Path) -> bool:
@@ -693,11 +780,12 @@ def build_from_manifest(
     out_video: Path,
     only_shot: str | None = None,
     keep_work: bool = False,
+    clip_cache_dir: Path | None = None,
 ):
     tag = str(manifest.get("tag") or "custom")
     work = BUILD_DIR / f"work_{tag}"
     try:
-        return _build_impl(manifest, work, out_video, only_shot=only_shot)
+        return _build_impl(manifest, work, out_video, only_shot, clip_cache_dir)
     finally:
         if not keep_work:
             shutil.rmtree(work, ignore_errors=True)
@@ -708,6 +796,7 @@ def _build_impl(
     work: Path,
     out_video: Path,
     only_shot: str | None = None,
+    clip_cache_dir: Path | None = None,
 ):
     t0 = time.perf_counter()
     clips_dir = work / "clips"
@@ -736,6 +825,17 @@ def _build_impl(
         raise ValueError("Manifest contains no shots")
 
     warnings: list[str] = []
+    renderer = None
+    cache_hits = 0
+    cache_misses = 0
+    stage_times: dict[str, float] = {}
+    if clip_cache_dir is not None:
+        try:
+            clip_cache_dir.mkdir(parents=True, exist_ok=True)
+            ffmpeg_version = subprocess.check_output(["ffmpeg", "-version"], text=True)
+            renderer = file_digest(Path(__file__)) + ffmpeg_version
+        except (OSError, subprocess.CalledProcessError):
+            clip_cache_dir = None
 
     # 1. Process all voice lines first so fit_to_speech shots know exact durations
     processed_voices: dict[str, list[dict[str, Any]]] = {}
@@ -755,6 +855,8 @@ def _build_impl(
                 }
             )
         processed_voices[s_key] = v_list
+    stage_times["voicePreparation"] = time.perf_counter() - t0
+    stage_start = time.perf_counter()
 
     # 2. Compute shot durations & render individual clips
     clip_list: list[tuple[str, Path, float, dict[str, Any]]] = []
@@ -815,6 +917,30 @@ def _build_impl(
             target_dur = min(fixed_dur, available_src)
 
         out_mkv = clips_dir / f"{s_idx:02d}_{s_key}.mkv"
+        cached = None
+        source_hash = None
+        if (
+            clip_cache_dir is not None
+            and renderer is not None
+            and not shot.get("overlays")
+            and shot.get("durationMode") != "fit_to_speech"
+        ):
+            try:
+                source_hash = file_digest(src_path)
+                key = static_clip_cache_key(
+                    shot, source_hash, renderer, width, height, fps, target_dur
+                )
+                cached = clip_cache_dir / f"{key}.mkv"
+            except OSError:
+                pass
+        if cached is not None:
+            cached_duration = restore_cached_clip(cached, out_mkv)
+            if cached_duration is not None:
+                cache_hits += 1
+                clip_list.append((s_key, out_mkv, cached_duration, shot))
+                continue
+            cache_misses += 1
+
         actual_dur = render_shot_clip(
             shot=shot,
             shot_dur=target_dur,
@@ -826,7 +952,20 @@ def _build_impl(
             fallback_font_path=fallback_font,
             video_stretch=video_stretch,
         )
+        if cached is not None:
+            try:
+                if file_digest(src_path) == source_hash:
+                    publish_cached_clip(out_mkv, cached)
+            except OSError:
+                pass
         clip_list.append((s_key, out_mkv, actual_dur, shot))
+    if clip_cache_dir is not None:
+        try:
+            prune_clip_cache(clip_cache_dir)
+        except OSError:
+            pass
+    stage_times["shots"] = time.perf_counter() - stage_start
+    stage_start = time.perf_counter()
 
     # 3. Fast path for single-shot preview (--only-shot) or single-clip manifest
     starts: dict[str, float] = {}
@@ -908,6 +1047,8 @@ def _build_impl(
             fc.append(f"{v_cur}null[vout]")
 
         xfade_mkv = work / "xfade_master.mkv"
+        # The full montage is encoded again after the shot clips. A lower CRF
+        # preserves detail with the faster preset on this second encode.
         cmd += [
             "-filter_complex",
             ";".join(fc),
@@ -918,9 +1059,9 @@ def _build_impl(
             "-c:v",
             "libx264",
             "-crf",
-            "15",
+            "14",
             "-preset",
-            "medium",
+            "veryfast",
             "-pix_fmt",
             "yuv420p",
             "-c:a",
@@ -928,6 +1069,9 @@ def _build_impl(
             str(xfade_mkv),
         ]
         run(cmd)
+
+    stage_times["transitions"] = time.perf_counter() - stage_start
+    stage_start = time.perf_counter()
 
     # 4. Prepare Ambient & BGM tracks
     amb_file: Path | None = None
@@ -1063,6 +1207,7 @@ def _build_impl(
         str(out_video),
     ]
     run(mcmd)
+    stage_times["audioMixAndMux"] = time.perf_counter() - stage_start
 
     elapsed = time.perf_counter() - t0
     summary = {
@@ -1071,6 +1216,8 @@ def _build_impl(
         "sizeBytes": out_video.stat().st_size,
         "buildSec": round(elapsed, 2),
         "shotStarts": {k: round(v, 3) for k, v in starts.items()},
+        "stageSeconds": {k: round(v, 3) for k, v in stage_times.items()},
+        "clipCache": {"hits": cache_hits, "misses": cache_misses},
         "warnings": warnings,
     }
     print(f"MANIFEST_RESULT {json.dumps(summary, ensure_ascii=False)}")
@@ -1079,7 +1226,7 @@ def _build_impl(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Universal stateless video assembler driven by JSON manifest."
+        description="Universal video assembler driven by a JSON manifest."
     )
     parser.add_argument("--manifest", type=Path, required=True, help="Path to manifest.json")
     parser.add_argument("--out", type=Path, required=True, help="Output MP4 path")
@@ -1094,6 +1241,7 @@ def main():
         action="store_true",
         help="Keep intermediate work directory for debugging.",
     )
+    parser.add_argument("--clip-cache-dir", type=Path, help="Optional cache directory for static clips.")
     args = parser.parse_args()
 
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
@@ -1102,6 +1250,7 @@ def main():
         out_video=args.out,
         only_shot=args.only_shot,
         keep_work=args.keep_work,
+        clip_cache_dir=args.clip_cache_dir,
     )
 
 
