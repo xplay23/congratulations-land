@@ -69,6 +69,11 @@ function getMainMenu(lang: AdminLang): Array<NavItem | NavGroup> {
       icon: ClipboardList,
     },
     {
+      label: tAdmin(lang, "Обращения", "Звернення"),
+      href: "/admin/collections/contact-submissions",
+      icon: MessageSquareQuote,
+    },
+    {
       label: tAdmin(lang, "Каталог", "Каталог"),
       items: [
         {
@@ -189,7 +194,7 @@ function getSettingsMenu(lang: AdminLang): NavItem[] {
       icon: Globe2,
     },
     {
-      label: "Оплата",
+      label: tAdmin(lang, "Оплата и заказы", "Оплата й замовлення"),
       href: "/admin/globals/payment-settings",
       icon: CreditCard,
     },

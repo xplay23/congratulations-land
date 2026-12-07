@@ -15,6 +15,7 @@ import { PipelineAssets } from "./engine/collections/PipelineAssets";
 import { VideoTemplates } from "./engine/collections/VideoTemplates";
 import { StorybookStyles } from "./engine/collections/StorybookStyles";
 import { Pages } from "./engine/collections/Pages";
+import { ContactSubmissions } from "./engine/collections/ContactSubmissions";
 import { Services } from "./engine/collections/Services";
 import { ServiceVariations } from "./engine/collections/ServiceVariations";
 import { Showcases } from "./engine/collections/Showcases";
@@ -95,6 +96,7 @@ export default buildConfig({
   editor: lexicalEditor(),
   collections: [
     Pages,
+    ContactSubmissions,
     Services,
     ServiceVariations,
     VideoTemplates,

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { CmsPageView } from "@/components/CmsPageView";
+import { ContactForm } from "@/components/ContactForm";
 import { LegalDocumentView } from "@/components/LegalDocumentView";
 import {
   getCmsPageBySlug,
@@ -12,7 +13,6 @@ import type { LegalPageItem } from "@/lib/site-content";
 
 const LEGAL_SLUGS = new Set<LegalPageItem["slug"]>([
   "pro-nas",
-  "kontakty",
   "oferta",
   "konfidentsiynist",
 ]);
@@ -27,13 +27,25 @@ export async function CmsPageBySlug({ slug }: { slug: string }) {
   ]);
 
   if (page) {
+    const sections = slug === "kontakty" && !page.sections.some((block) => block.blockType === "contact-form")
+      ? [...page.sections, { id: "contact-form-default", blockType: "contact-form" as const }]
+      : page.sections;
     return (
       <CmsPageView
-        page={page}
+        page={{ ...page, sections }}
         services={services}
         showcases={showcases}
         articles={posts}
       />
+    );
+  }
+
+  if (slug === "kontakty") {
+    return (
+      <div className="space-y-10">
+        <LegalDocumentView pageKey="kontakty" />
+        <ContactForm />
+      </div>
     );
   }
 

@@ -7,6 +7,16 @@ export default async function Dashboard(props: ServerProps) {
   if (!props.user) redirect("/admin/login");
 
   const isUk = props.i18n?.language === "uk";
+  const inboxUrl = "/admin/collections/contact-submissions";
+  const { docs: recent, totalDocs: unread } = await props.payload.find({
+    collection: "contact-submissions",
+    where: { handled: { equals: false } },
+    sort: "-createdAt",
+    limit: 3,
+    depth: 0,
+    user: props.user,
+    overrideAccess: false,
+  });
 
   return (
     <div className="adm-page">
@@ -71,6 +81,22 @@ export default async function Dashboard(props: ServerProps) {
           marginBottom: "24px",
         }}
       />
+
+      <section style={{ border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 16, marginBottom: 24 }}>
+        <h2 style={{ marginTop: 0 }}>{isUk ? "Нові звернення" : "Новые обращения"} · {unread}</h2>
+        {recent.length > 0 && (
+          <ul>
+            {recent.map((submission) => (
+              <li key={submission.id}>
+                <a href={`${inboxUrl}/${submission.id}`}>{submission.name} · {submission.email}</a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <a href={inboxUrl} className="aui-btn aui-btn--ghost">
+          {isUk ? "Усі звернення" : "Все обращения"}
+        </a>
+      </section>
 
       <AdminClientWrapper>
         <AdminAnalyticsTab />

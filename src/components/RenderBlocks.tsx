@@ -28,6 +28,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import { usePricing } from "@/components/PricingContext";
 import { openCookieSettings } from "@/components/CookieConsent";
 import { PhotoAnimationShowcase } from "@/components/PhotoAnimationShowcase";
+import { ContactForm } from "@/components/ContactForm";
 import { StorybookShowcaseReader } from "@/components/StorybookShowcaseReader";
 import { VideoShowcasePlayer } from "@/components/VideoShowcasePlayer";
 import { ArticleCards } from "@/components/ArticleCards";
@@ -1119,6 +1120,8 @@ export function RenderBlocks({
     <div className="space-y-14">
       {blocks.map((block) => {
         switch (block.blockType) {
+          case "contact-form":
+            return <ContactForm key={block.id} heading={block.heading} subtitle={block.subtitle} />;
           case "hero":
             return (
               <HeroBlockView

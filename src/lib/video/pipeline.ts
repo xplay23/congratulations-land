@@ -108,7 +108,7 @@ async function createWatermarkedPreviewVideo(
   const watermarkText = "VIDEOVITANNYA PREVIEW";
   const vf = [
     "scale=640:360",
-    `drawtext=text='${watermarkText}':fontcolor=white@0.42:fontsize=34:x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.22:boxborderw=10`,
+    `drawtext=text='${watermarkText}':fontcolor=white:fontsize=42:x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.72:boxborderw=16:borderw=2:bordercolor=black`,
   ].join(",");
 
   await execFileAsync("ffmpeg", [

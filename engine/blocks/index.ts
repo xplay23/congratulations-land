@@ -1,4 +1,5 @@
 import type { Block } from "payload";
+import { ContactFormBlock } from "./ContactForm";
 import {
   CTABlock,
   FAQBlock,
@@ -51,6 +52,7 @@ export const pageBuilderBlocks: Block[] = [
   ServicesCatalogBlock,
   BlogGridBlock,
   CTABlock,
+  ContactFormBlock,
   SpacerBlock,
 ];
 

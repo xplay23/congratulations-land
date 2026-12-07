@@ -27,6 +27,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { ReceiptDownload } from "@/components/ReceiptDownload";
+import { OrderFeedbackCard } from "@/components/OrderFeedbackCard";
 import { useLanguage } from "@/components/LanguageContext";
 import { PriceTicket } from "@/components/PriceTicket";
 import {
@@ -35,6 +36,7 @@ import {
   IconVideoGift,
 } from "@/components/TactileIcons";
 import type { Lang, OrderStatus, ProductType } from "@/lib/types";
+import type { OrderFeedback } from "@/lib/order-feedback";
 
 interface SafeStoryPage {
   pageNumber: number;
@@ -81,6 +83,7 @@ interface OrderView {
   isSandboxPayment: boolean;
   telegramBotEnabled: boolean;
   downloadUrl: string | null;
+  orderFeedback?: OrderFeedback;
 }
 
 function extractChildName(payload: Record<string, unknown> | undefined): string {
@@ -125,8 +128,9 @@ export default function OrderPage() {
 
   const fetchOrder = useCallback(async () => {
     try {
-      const qs = accessToken ? `?token=${encodeURIComponent(accessToken)}` : "";
-      const res = await fetch(`/api/orders/${orderId}${qs}`, { cache: "no-store" });
+      const qs = new URLSearchParams({ locale: lang });
+      if (accessToken) qs.set("token", accessToken);
+      const res = await fetch(`/api/orders/${orderId}?${qs}`, { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Order not found");
       setOrder(data);
@@ -136,7 +140,7 @@ export default function OrderPage() {
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "Failed loading order");
     }
-  }, [orderId, accessToken, checkoutEmail]);
+  }, [orderId, accessToken, checkoutEmail, lang]);
 
   useEffect(() => {
     void fetchOrder();
@@ -844,6 +848,8 @@ export default function OrderPage() {
                     <video
                       key={videoSrc}
                       controls
+                      controlsList={isPaidVideo ? undefined : "nodownload"}
+                      onContextMenu={isPaidVideo ? undefined : (event) => event.preventDefault()}
                       playsInline
                       preload="metadata"
                       src={videoSrc}
@@ -864,8 +870,8 @@ export default function OrderPage() {
                         ? "Повна HD-версія без водяних знаків — можна переглядати тут або завантажити."
                         : "Полная HD-версия без водяных знаков — можно смотреть здесь или скачать."
                       : isUk
-                      ? "Це прев'ю з водяним знаком. Після оплати одразу відкриється чисте HD-відео."
-                      : "Это превью с водяным знаком. После оплаты сразу откроется чистое HD-видео."}
+                        ? <>Це прев’ю в низькій якості та з водяним знаком. Після оплати одразу відкриється чисте <strong>HD-відео</strong>.</>
+                        : <>Это превью в низком качестве и с водяным знаком. После оплаты сразу откроется чистое <strong>HD-видео</strong>.</>}
                   </span>
                 </div>
               </div>
@@ -1176,8 +1182,8 @@ export default function OrderPage() {
                       ]
                     : [
                         isUk
-                          ? "Чисте HD 720p відео без водяного знака"
-                          : "Чистое HD 720p видео без водяного знака",
+                          ? <>Чисте відео у форматі <strong>HD 720p</strong> без водяного знака</>
+                          : <>Чистое видео в формате <strong>HD 720p</strong> без водяного знака</>,
                         isUk
                           ? "Скачування MP4 та доставка в Telegram"
                           : "Скачивание MP4 и доставка в Telegram",
@@ -1414,6 +1420,8 @@ export default function OrderPage() {
           )}
         </aside>
       </div>
+
+      {isPaid && !isStorybook && order.orderFeedback && <OrderFeedbackCard {...order.orderFeedback} />}
 
       {/* Full-width bottom blocks under both columns (for video orders) */}
       {!isStorybook && order.result && (

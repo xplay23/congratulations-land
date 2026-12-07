@@ -179,6 +179,22 @@ export const SiteSettings: GlobalConfig = {
           },
         },
         {
+          name: "accountLanguage",
+          type: "select",
+          label: { ru: "Язык аккаунта", uk: "Мова акаунта", en: "Account language" },
+          options: [
+            { label: "UA", value: "UA" },
+            { label: "RU", value: "RU" },
+          ],
+          admin: {
+            description: {
+              ru: "Метка рядом с иконкой в футере. Для ссылки без метки оставьте поле пустым.",
+              uk: "Позначка біля іконки у футері. Для посилання без позначки залиште поле порожнім.",
+              en: "Shown next to the footer icon. Leave empty to show only the icon.",
+            },
+          },
+        },
+        {
           name: "url",
           type: "text",
           label: "URL",

@@ -47,6 +47,7 @@ export interface CmsReviewItem {
 }
 
 export type CmsBlock =
+  | { id: string; blockType: "contact-form"; heading?: string; subtitle?: string }
   | {
       id: string;
       blockType: "hero";
@@ -361,6 +362,7 @@ export interface CmsFooterColumn {
 export interface CmsSocialLink {
   platform: string;
   label?: string;
+  accountLanguage?: "UA" | "RU";
   url: string;
 }
 
@@ -455,6 +457,14 @@ function mapRawBlocks(
     const id = String(raw.id || `${blockType}-${idx}`);
 
     switch (blockType) {
+      case "contact-form":
+        out.push({
+          id,
+          blockType,
+          heading: asString(raw.heading) || undefined,
+          subtitle: asString(raw.subtitle).trim() || undefined,
+        });
+        break;
       case "hero":
         out.push({
           id,
@@ -952,11 +962,11 @@ function fallbackSiteShell(locale: Lang): CmsSiteShell {
     logoUrl: "/assets/video-gift.svg",
     showSiteNameWithLogo: true,
     footerTextHtml: isUk
-      ? "<p>Для тих, хто дарує трохи більше, ніж подарунок. Іменні казки PDF та відеопривітання.</p>"
-      : "<p>Для тех, кто дарит чуть больше, чем подарок. Именные сказки PDF и видеопоздравления.</p>",
+      ? "<p>Тепла майстерня персональних подарунків: відео від Святого Миколая, іменні ілюстровані казки та оживлення сімейних фото.</p>"
+      : "<p>Тёплая мастерская персональных подарков: видео от Святого Николая, именные иллюстрированные сказки и оживление семейных фото.</p>",
     copyrightTextHtml: isUk
-      ? "<p>© VideoVitannya · Персональні казки PDF та відеопривітання · Україна</p>"
-      : "<p>© VideoVitannya · Персональные сказки PDF и видеопоздравления · Украина</p>",
+      ? "<p>Усі права захищено.</p>"
+      : "<p>Все права защищены.</p>",
     socialLinks: [],
     headerItems: [
       { label: isUk ? "Головна" : "Главная", href: "/", icon: "none" },
@@ -1731,9 +1741,12 @@ export async function getCmsSiteShell(locale: Lang): Promise<CmsSiteShell> {
         ? (siteDoc.socialLinks as Array<Record<string, unknown>>)
         : [];
       const socialLinks: CmsSocialLink[] = socialRaw
-        .map((s) => ({
+        .map<CmsSocialLink>((s) => ({
           platform: asString(s.platform, "other"),
           label: asString(s.label) || undefined,
+          accountLanguage: s.accountLanguage === "UA" || s.accountLanguage === "RU"
+            ? s.accountLanguage
+            : undefined,
           url: asString(s.url),
         }))
         .filter((s) => s.url);

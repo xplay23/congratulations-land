@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { getPayload } from "@engine/lib/payload";
 import {
   cleanupExpiredOrders,
   getOrderById,
@@ -13,13 +16,14 @@ import {
   getVerifiedEmailFromCookie,
   isAdminAuthenticated,
 } from "@/lib/session";
-import { assertSafeId } from "@/lib/storage";
+import { assertSafeId, getOrderDirs } from "@/lib/storage";
 import { getTelegramBotUsername } from "@/lib/telegram/bot";
 import { triggerStorybookFinalization } from "@/lib/storybook/pipeline";
 import { getAppBaseUrl } from "@/lib/url";
 import { getVideoTemplateBySlug } from "@/lib/video/manifest-builder";
 import type { StorybookResult, VideoOrderPayload, VideoResult } from "@/lib/types";
 import { getPlatformLimits } from "@/lib/settings";
+import { resolveOrderFeedback } from "@/lib/order-feedback";
 
 export async function GET(
   req: NextRequest,
@@ -142,6 +146,26 @@ export async function GET(
       }
     }
 
+    const isExpired = Boolean(order.expiresAt && new Date(order.expiresAt).getTime() < Date.now());
+    const requestedLocale = req.nextUrl.searchParams.get("locale");
+    const locale = requestedLocale === "ru" || requestedLocale === "uk" ? requestedLocale : order.lang;
+    let orderFeedback;
+    if (canDownload && order.productType === "video") {
+      const video = order.result as VideoResult | null;
+      const cleanFile = video?.cleanVideoFile;
+      const hasVideo = !isExpired && typeof cleanFile === "string" && Boolean(cleanFile)
+        && existsSync(path.join(getOrderDirs(order.id).clean, cleanFile));
+      try {
+        const payload = await getPayload();
+        const settings = await payload.findGlobal({
+          slug: "payment-settings", locale, fallbackLocale: false, select: { support: true, reviews: true },
+        });
+        orderFeedback = resolveOrderFeedback(settings, locale, hasVideo);
+      } catch (error) {
+        console.warn("[orders] Could not load order feedback settings", error);
+      }
+    }
+
     return NextResponse.json({
       id: order.id,
       productType: order.productType,
@@ -160,7 +184,8 @@ export async function GET(
       customerEmail: order.customerEmail || verifiedEmail || null,
       expiresAt: order.expiresAt,
       retentionDays: order.status === "preview_ready" ? (await getPlatformLimits()).orderRetentionDays : undefined,
-      isExpired: Boolean(order.expiresAt && new Date(order.expiresAt).getTime() < Date.now()),
+      isExpired,
+      orderFeedback,
       isSandboxPayment: order.monoInvoiceId
         ? order.monoInvoiceId.startsWith("sandbox_")
         : await isMonoSandboxMode(),
