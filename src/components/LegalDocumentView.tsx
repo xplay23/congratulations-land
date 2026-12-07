@@ -40,9 +40,11 @@ export function LegalDocumentView({
                 {section.title[lang]}
               </h2>
             )}
-            <p className="text-sm leading-relaxed text-[var(--color-ink-2)] sm:text-base">
-              {section.text[lang]}
-            </p>
+            {section.text[lang].split("\n\n").map((paragraph, index) => (
+              <p key={index} className="text-sm leading-relaxed text-[var(--color-ink-2)] sm:text-base">
+                {paragraph}
+              </p>
+            ))}
           </section>
         ))}
 
