@@ -803,6 +803,11 @@ const OFFER_SELLER = {
   bank: "АКЦІОНЕРНЕ ТОВАРИСТВО «УНІВЕРСАЛ БАНК»",
 };
 
+const OFFER_SELLER_DETAILS = {
+  uk: `${OFFER_SELLER.name}\n\nРНОКПП: ${OFFER_SELLER.taxId}\n\nМісце реєстрації та фактичного проживання: ${OFFER_SELLER.address}\n\nЕлектронна пошта: ${OFFER_SELLER.email}\n\nТелефон: ${OFFER_SELLER.phone}\n\nРахунок отримувача (IBAN): ${OFFER_SELLER.iban}\n\nБанк: ${OFFER_SELLER.bank}`,
+  ru: `${OFFER_SELLER.name}\n\nРНОКПП: ${OFFER_SELLER.taxId}\n\nМесто регистрации и фактического проживания: ${OFFER_SELLER.address}\n\nЭлектронная почта: ${OFFER_SELLER.email}\n\nТелефон: ${OFFER_SELLER.phone}\n\nСчёт получателя (IBAN): ${OFFER_SELLER.iban}\n\nБанк: ${OFFER_SELLER.bank}`,
+};
+
 export const LEGAL_PAGES: Record<LegalPageItem["slug"], LegalPageItem> = {
   "pro-nas": {
     slug: "pro-nas",
@@ -865,10 +870,7 @@ export const LEGAL_PAGES: Record<LegalPageItem["slug"], LegalPageItem> = {
       },
       {
         title: { uk: "Юридичні реквізити", ru: "Юридические реквизиты" },
-        text: {
-          uk: "Повні юридичні реквізити продавця та прямі контакти служби підтримки будуть розміщені тут разом із фінальною редакцією публічної оферти до відкриття прийому комерційних платежів.",
-          ru: "Полные юридические реквизиты продавца и прямой контакт службы поддержки будут размещены здесь вместе с финальной редакцией публичной оферты до открытия приёма коммерческих платежей.",
-        },
+        text: OFFER_SELLER_DETAILS,
       },
     ],
   },
@@ -948,10 +950,7 @@ export const LEGAL_PAGES: Record<LegalPageItem["slug"], LegalPageItem> = {
       },
       {
         title: { uk: "9. Реквізити Виконавця", ru: "9. Реквизиты Исполнителя" },
-        text: {
-          uk: `${OFFER_SELLER.name}\n\nРНОКПП: ${OFFER_SELLER.taxId}\n\nМісце реєстрації та фактичного проживання: ${OFFER_SELLER.address}\n\nЕлектронна пошта: ${OFFER_SELLER.email}\n\nТелефон: ${OFFER_SELLER.phone}\n\nРахунок отримувача (IBAN): ${OFFER_SELLER.iban}\n\nБанк: ${OFFER_SELLER.bank}`,
-          ru: `${OFFER_SELLER.name}\n\nРНОКПП: ${OFFER_SELLER.taxId}\n\nМесто регистрации и фактического проживания: ${OFFER_SELLER.address}\n\nЭлектронная почта: ${OFFER_SELLER.email}\n\nТелефон: ${OFFER_SELLER.phone}\n\nСчёт получателя (IBAN): ${OFFER_SELLER.iban}\n\nБанк: ${OFFER_SELLER.bank}`,
-        },
+        text: OFFER_SELLER_DETAILS,
       },
     ],
   },
