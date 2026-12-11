@@ -103,6 +103,8 @@ export function PricingPageView({
                 <div className="font-display text-2xl font-extrabold text-[var(--color-ink)]">
                   {!isOrderable ? (
                     <span className="text-sm font-semibold text-[var(--color-muted)]">—</span>
+                  ) : svcKey === "photo_album" ? (
+                    `от ${priceUah} ₴`
                   ) : svcKey === "storybook" ? (
                     isUk ? `від ${sbBasePrice} ₴` : `от ${sbBasePrice} ₴`
                   ) : (

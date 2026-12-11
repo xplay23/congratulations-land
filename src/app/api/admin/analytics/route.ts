@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
   const groupBy = sp.get("groupBy") === "week" ? "week" : "day";
   const ptParam = sp.get("productType");
   const productType: ProductType | "all" =
-    ptParam === "storybook" || ptParam === "video" ? ptParam : "all";
+    ptParam === "storybook" || ptParam === "video" || ptParam === "photo_album" ? ptParam : "all";
 
   const rows = await getOrdersForAnalytics({
     fromIso: resolveFromIso(period),
@@ -233,8 +233,8 @@ export async function GET(req: NextRequest) {
       if (p.companionPhotoUploadId) withCompanionPhoto += 1;
     } else {
       const p = r.payload as VideoOrderPayload;
-      const pb = productMap.get("video") || {
-        key: "video",
+      const pb = productMap.get(r.productType) || {
+        key: r.productType,
         count: 0,
         paid: 0,
         revenueKopiykas: 0,
@@ -244,7 +244,8 @@ export async function GET(req: NextRequest) {
       if (isPaid) pb.paid += 1;
       pb.revenueKopiykas += orderRev;
       pb.aiCostKopiykas += orderCostKopiykas;
-      productMap.set("video", pb);
+      productMap.set(r.productType, pb);
+      if (r.productType === "photo_album") continue;
 
       const ag = `video:${bucketVideoAge(p.age)}`;
       const ab = ageMap.get(ag) || { key: ag, count: 0, paid: 0 };

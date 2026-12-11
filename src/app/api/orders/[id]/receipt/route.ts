@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getOrderById } from "@/lib/db";
 import { fetchMonoReceipt } from "@/lib/payments/mono-receipt";
 import { ownedPhotoOrder } from "@/lib/photo-animation/orders";
+import { albumReceiptInvoice } from "@/lib/photo-album/orders";
 import { getOrCreateSessionId, getVerifiedEmailFromCookie, isAdminAuthenticated } from "@/lib/session";
 
 function matchingToken(candidate: string, expected: string) {
@@ -16,7 +17,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const email = await getVerifiedEmailFromCookie();
   let invoice: string | null | undefined;
 
-  if (request.nextUrl.searchParams.get("product") === "photo-animation") {
+  if (request.nextUrl.searchParams.get("product") === "photo-album") {
+    if (email) invoice = await albumReceiptInvoice(id,email);
+  } else if (request.nextUrl.searchParams.get("product") === "photo-animation") {
     if (email) {
       const order = await ownedPhotoOrder(id, email);
       if (order?.state === "paid" && !order.sandbox) invoice = order.invoice;

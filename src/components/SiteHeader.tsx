@@ -83,6 +83,12 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
           icon: "sparkles",
           serviceKey: "photo_animation",
         },
+          {
+            label: pricing.services.photo_album.title[lang],
+            href: "/ozhyvyty-fotoalbom",
+            icon: "sparkles",
+            serviceKey: "photo_album",
+          },
       ],
     },
     { label: isUk ? "Ціни" : "Цены", href: "/tsiny", icon: "none" },
@@ -118,6 +124,9 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
     }
     if (href === "/ozhyvyty-foto") {
       return cleanPath === "/ozhyvyty-foto" || cleanPath === "/create/photo-animation";
+    }
+    if (href === "/ozhyvyty-fotoalbom") {
+      return cleanPath === href || cleanPath === "/create/photo-album";
     }
     return cleanPath === href || cleanPath.startsWith(`${href}/`);
   };

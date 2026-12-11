@@ -7,6 +7,7 @@ import {
   BookOpen,
   CheckCircle2,
   ExternalLink,
+  Images,
   Loader2,
   Mail,
   Plus,
@@ -48,6 +49,7 @@ interface AdminOrderItem {
     layoutMode?: string;
     ageGroup?: string;
     generationStage?: string | null;
+    albumScenes?: {number: number; status: string; attempts: number}[];
     modeUsed?: string | null;
     age?: string;
   };
@@ -306,6 +308,7 @@ export function AdminOrdersTab() {
                 value={productType}
                 onChange={setProductType}
                 options={[
+                  { value: "photo_album", label: "Фотоальбомы" },
                   { value: "all", label: tAdmin(lang, "Все услуги", "Усі послуги") },
                   { value: "storybook", label: tAdmin(lang, "Сказки", "Казки") },
                   { value: "video", label: tAdmin(lang, "Видео", "Відео") },
@@ -456,6 +459,8 @@ export function AdminOrdersTab() {
                         >
                           {o.productType === "storybook" ? (
                             <BookOpen size={15} style={{ color: C.amber, flexShrink: 0 }} />
+                          ) : o.productType === "photo_album" ? (
+                            <Images size={15} style={{ color: C.blue, flexShrink: 0 }} />
                           ) : (
                             <Video size={15} style={{ color: C.blue, flexShrink: 0 }} />
                           )}
@@ -468,7 +473,7 @@ export function AdminOrdersTab() {
                           >
                             {o.lang}
                           </span>
-                          <span>{o.childName}</span>
+                          <span>{o.productType === "photo_album" ? o.title : o.childName}</span>
                         </div>
                         <div
                           className="adm-caption"
@@ -476,7 +481,7 @@ export function AdminOrdersTab() {
                         >
                           {o.productType === "storybook"
                             ? `${o.metaSummary.pageCount}p · ${o.metaSummary.artStyle} · ${o.metaSummary.layoutMode}`
-                            : "HD Video 720p"}
+                            : o.productType === "photo_album" ? `${o.metaSummary.albumScenes?.length ?? 0} фото` : "HD Video 720p"}
                         </div>
                       </td>
 
@@ -663,7 +668,7 @@ export function AdminOrdersTab() {
                   k: tAdmin(lang, "AI-правки", "AI-правки"),
                   v: `${selected.aiEditsUsed} / ${selected.aiEditsLimit}`,
                 },
-              ].map((cell) => (
+              ].filter(cell => selected.productType !== "photo_album" || cell.k !== "AI-правки").map((cell) => (
                 <div
                   key={cell.k}
                   style={{
@@ -730,6 +735,16 @@ export function AdminOrdersTab() {
                 </span>
               </Alert>
             )}
+
+            {selected.productType === "photo_album" && <section style={{ marginBlock: 14 }}>
+              <SectionLabel>Кадры альбома</SectionLabel>
+              <ol style={{ margin: "8px 0", paddingLeft: 24 }}>
+                {selected.metaSummary.albumScenes?.map(scene =>
+                  <li key={scene.number}>{scene.status}{scene.attempts > 1 ? ` · попытка ${scene.attempts}` : ""}</li>
+                )}
+              </ol>
+              {selected.progressStep === "album_draft" && <span>Клиент готовит фотографии.</span>}
+            </section>}
 
             {/* AI Cost Breakdown */}
             <div
@@ -816,7 +831,7 @@ export function AdminOrdersTab() {
                 gap: "8px",
               }}
             >
-              <div
+              {selected.productType !== "photo_album" && <div
                 style={{
                   display: "grid",
                   gridTemplateColumns: "1fr 1fr",
@@ -866,10 +881,10 @@ export function AdminOrdersTab() {
                   <Plus size={14} />
                   +1 AI-правка
                 </Button>
-              </div>
+              </div>}
 
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                {selected.status === "paid" && selected.customerEmail && (
+                {selected.productType !== "photo_album" && selected.status === "paid" && selected.customerEmail && (
                   <Button
                     variant="ghost"
                     disabled={busyAction !== null}

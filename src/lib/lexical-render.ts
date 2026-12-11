@@ -115,8 +115,8 @@ export function lexicalToPlainText(val: unknown): string {
  */
 export function buildLexicalFromSections(
   sections: Array<{ title?: string; text: string }>
-): LexicalDocumentLike {
-  const children: LexicalNodeLike[] = [];
+) {
+  const children: Array<{ type: string; version: number; [key: string]: unknown }> = [];
 
   for (const sec of sections) {
     if (sec.title?.trim()) {
@@ -128,10 +128,10 @@ export function buildLexicalFromSections(
             type: "text",
             text: sec.title.trim(),
             format: 0,
-            ...( { detail: 0, mode: "normal", style: "", version: 1 } as object ),
+            detail: 0, mode: "normal", style: "", version: 1,
           },
         ],
-        ...( { direction: "ltr", format: "", indent: 0, version: 1 } as object ),
+        direction: "ltr", format: "", indent: 0, version: 1,
       });
     }
     const paragraphs = sec.text
@@ -146,10 +146,10 @@ export function buildLexicalFromSections(
             type: "text",
             text: para,
             format: 0,
-            ...( { detail: 0, mode: "normal", style: "", version: 1 } as object ),
+            detail: 0, mode: "normal", style: "", version: 1,
           },
         ],
-        ...( { direction: "ltr", format: "", indent: 0, textFormat: 0, textStyle: "", version: 1 } as object ),
+        direction: "ltr", format: "", indent: 0, textFormat: 0, textStyle: "", version: 1,
       });
     }
   }
@@ -157,7 +157,7 @@ export function buildLexicalFromSections(
   return {
     root: {
       children,
-      ...( { type: "root", direction: "ltr", format: "", indent: 0, version: 1 } as object ),
+      type: "root", direction: "ltr" as const, format: "" as const, indent: 0, version: 1,
     },
   };
 }

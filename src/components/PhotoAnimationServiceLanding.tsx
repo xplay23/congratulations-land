@@ -158,6 +158,7 @@ export function PhotoAnimationServiceLanding({
   );
   const photoPrice = svcConfig?.basePriceUah ?? item.basePriceUah ?? 50;
   const orderHref = item.ctaOrderUrl || "/create/photo-animation";
+  const albumService = allServices.find(service => service.serviceKey === "photo_album" && service.status === "active");
 
   // Extract CMS sections by role so we can pair the two photo-guide blocks visually
   const stepsSection: CmsServiceSection | undefined = item.sections.find(
@@ -245,6 +246,9 @@ export function PhotoAnimationServiceLanding({
               </div>
             </div>
 
+            {albumService && <p className="text-sm text-[var(--color-ink-2)]">
+              Несколько снимков? <Link href={l(`/${albumService.slug}`)} className="font-semibold underline">{albumService.title}</Link>
+            </p>}
             {/* Primary & Secondary CTA pills with icons */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
               {isLiveOrderable && (

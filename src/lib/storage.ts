@@ -3,6 +3,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import sharp from "sharp";
 import type { VideoOrderPayload } from "./types";
+import { assertSafeId } from "./safe-id";
+export { assertSafeId } from "./safe-id";
 
 const STORAGE_ROOT = path.resolve(process.cwd(), "storage");
 const UPLOADS_DIR = path.join(STORAGE_ROOT, "uploads");
@@ -13,13 +15,6 @@ const DECORATIONS_DIR = path.resolve(process.cwd(), "assets", "decorations");
 
 export function ensureDir(dirPath: string): void {
   fs.mkdirSync(dirPath, { recursive: true });
-}
-
-export function assertSafeId(id: string): string {
-  if (!/^[a-zA-Z0-9_-]{4,64}$/.test(id)) {
-    throw new Error(`Invalid identifier: ${id}`);
-  }
-  return id;
 }
 
 export function getStoragePaths() {

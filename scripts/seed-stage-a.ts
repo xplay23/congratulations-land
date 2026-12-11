@@ -1,5 +1,6 @@
 import { getPayload } from "@engine/lib/payload";
 import { buildBaselinePlatformLimits } from "@/lib/settings";
+import { normalizeReasoningEffort } from "@/lib/cms-ai-config";
 
 interface SeedPromptItem {
   type: string;
@@ -161,7 +162,7 @@ function textToLexical(text: string) {
   return {
     root: {
       type: "root",
-      format: "",
+      format: "" as const,
       indent: 0,
       version: 1,
       direction: "ltr" as const,
@@ -191,7 +192,7 @@ function textToLexical(text: string) {
   };
 }
 
-function hasLexicalContent(val: unknown): boolean {
+function hasLexicalContent(val: unknown): val is ReturnType<typeof textToLexical> {
   if (!val || typeof val !== "object" || !("root" in val)) return false;
   const root = (val as { root?: { children?: unknown[] } }).root;
   return Array.isArray(root?.children) && root.children.length > 0;
@@ -315,7 +316,7 @@ async function main() {
         (currentAi.model as string) ||
         process.env.OPENAI_MODEL?.trim() ||
         "gpt-6.2-astra",
-      reasoningEffort: (currentAi.reasoningEffort as string) || "low",
+      reasoningEffort: normalizeReasoningEffort(currentAi.reasoningEffort),
       maxTokens:
         typeof currentAi.maxTokens === "number" ? currentAi.maxTokens : 2500,
       temperature:
@@ -357,7 +358,7 @@ async function main() {
         process.env.OPENAI_MODEL?.trim() ||
         "gpt-6.2-astra",
       writerReasoningEffort:
-        (currentSb.writerReasoningEffort as string) || "low",
+        normalizeReasoningEffort(currentSb.writerReasoningEffort),
       directorProvider:
         (currentSb.directorProvider as "openai" | "anthropic" | "google") ||
         "openai",
@@ -368,7 +369,7 @@ async function main() {
         process.env.OPENAI_DIRECTOR_MODEL?.trim() ||
         "gpt-6.2-sol",
       directorReasoningEffort:
-        (currentSb.directorReasoningEffort as string) || "low",
+        normalizeReasoningEffort(currentSb.directorReasoningEffort),
       visionQaEnabled:
         typeof currentSb.visionQaEnabled === "boolean"
           ? currentSb.visionQaEnabled

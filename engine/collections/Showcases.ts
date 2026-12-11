@@ -5,6 +5,7 @@ import { invalidateCmsContentCache } from "@/lib/cms-cache";
 import { readShowcaseSource } from "@/lib/storybook/showcase-source";
 
 const showcasePaths = [
+  "/ozhyvyty-fotoalbom", "/ru/ozhyvyty-fotoalbom",
   "/", "/ru", "/svyatyj-mykolaj", "/ru/svyatyj-mykolaj",
   "/kazka", "/ru/kazka", "/ozhyvyty-foto", "/ru/ozhyvyty-foto",
 ];
@@ -241,6 +242,7 @@ export const Showcases: CollectionConfig = {
             { label: { ru: "Сказка (PDF)", uk: "Казка (PDF)", en: "Storybook (PDF)" }, value: "storybook_pdf" },
             { label: { ru: "До / После", uk: "До / Після", en: "Before / After" }, value: "before_after" },
             { label: { ru: "Оживление фото", en: "Photo animation" }, value: "photo_animation" },
+            { label: { ru: "Живой фотоальбом", en: "Animated photo album" }, value: "photo_album" },
           ],
         },
         {

@@ -126,7 +126,7 @@ async function main() {
       existingPromptMap[`style-${style.slug}`]?.trim() || style.stylePrompt;
 
     const created = await payload.create({
-      collection: "storybook-styles" as never,
+      collection: "storybook-styles",
       locale: "uk" as never,
       data: {
         slug: style.slug,

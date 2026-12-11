@@ -4,11 +4,13 @@ import type {
   PricingConfig,
   ServiceId,
 } from "./types";
+import { PHOTO_ALBUM_LIMITS, PHOTO_ALBUM_TARIFF, quotePhotoAlbum } from "./photo-album/pricing";
 
 export const SERVICE_ORDER: ServiceId[] = [
   "storybook",
   "video",
   "photo_animation",
+  "photo_album",
   "song",
   "postcard",
 ];
@@ -124,6 +126,18 @@ export const DEFAULT_PRICING_CONFIG: PricingConfig = {
       },
       basePriceUah: 50,
       tiers: { single: 50 },
+    },
+    photo_album: {
+      id: "photo_album",
+      stage: 3,
+      enabled: false,
+      title: { ru: "Живой фотоальбом", uk: "Живой фотоальбом" },
+      description: {
+        ru: "Фильм из семейных снимков с музыкой, переходами и вашими подписями.",
+        uk: "Фильм из семейных снимков с музыкой, переходами и вашими подписями.",
+      },
+      ctaLabel: { ru: "Создать альбом", uk: "Создать альбом" },
+      basePriceUah: quotePhotoAlbum(PHOTO_ALBUM_LIMITS.minPhotos, PHOTO_ALBUM_TARIFF),
     },
     song: {
       id: "song",

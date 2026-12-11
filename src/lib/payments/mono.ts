@@ -105,6 +105,11 @@ export async function verifyMonoWebhookSignature(
 
 export async function fetchMonoInvoiceStatus(invoiceId: string): Promise<{
   status: string;
+  invoiceId?: string;
+  amount?: number;
+  finalAmount?: number;
+  ccy?: number;
+  reference?: string;
   receiptUrl?: string;
   errCode?: string;
 }> {
@@ -118,8 +123,7 @@ export async function fetchMonoInvoiceStatus(invoiceId: string): Promise<{
   if (!res.ok) {
     throw new Error(`Failed checking mono invoice status: ${res.status}`);
   }
-  const data = (await res.json()) as { status: string; receiptUrl?: string; errCode?: string };
-  return data;
+  return res.json();
 }
 
 /**

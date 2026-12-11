@@ -1,9 +1,10 @@
 export type Lang = "uk" | "ru";
-export type ProductType = "storybook" | "video";
+export type ProductType = "storybook" | "video" | "photo_album";
 export type ServiceId =
   | "storybook"
   | "video"
   | "photo_animation"
+  | "photo_album"
   | "song"
   | "postcard";
 export type OrderStatus = "draft" | "generating" | "preview_ready" | "paid" | "failed";

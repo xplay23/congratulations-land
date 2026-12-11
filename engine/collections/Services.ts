@@ -1,6 +1,7 @@
 import { slugFromTitle } from "engine/lib/slug";
 import type { CollectionConfig } from "payload";
 import { pageBuilderBlocks } from "@engine/blocks";
+import { PHOTO_ALBUM_LIMITS, PHOTO_ALBUM_TARIFF, quotePhotoAlbum } from "@/lib/photo-album/pricing";
 import {
   invalidateCmsContentCache,
   invalidatePricingCache,
@@ -21,6 +22,15 @@ export const Services: CollectionConfig = {
     read: () => true,
   },
   hooks: {
+    beforeValidate: [({ data, originalDoc }) => {
+      if (data && (data.serviceKey ?? originalDoc?.serviceKey) === "photo_album") {
+        data.basePriceUah = quotePhotoAlbum(PHOTO_ALBUM_LIMITS.minPhotos, {
+          assemblyPriceUah: data.albumAssemblyPriceUah ?? originalDoc?.albumAssemblyPriceUah ?? PHOTO_ALBUM_TARIFF.assemblyPriceUah,
+          perPhotoPriceUah: data.albumPerPhotoPriceUah ?? originalDoc?.albumPerPhotoPriceUah ?? PHOTO_ALBUM_TARIFF.perPhotoPriceUah,
+        });
+      }
+      return data;
+    }],
     afterChange: [
       async ({ doc }) => {
         const slug = String((doc as { slug?: string }).slug || "");
@@ -74,6 +84,7 @@ export const Services: CollectionConfig = {
                     en: "Service Key",
                   },
                   options: [
+                    { label: { ru: "Живой фотоальбом", en: "Animated photo album" }, value: "photo_album" },
                     { label: { ru: "Видеопоздравление (video)", uk: "Відеопривітання (video)", en: "Video (video)" }, value: "video" },
                     { label: { ru: "Именная сказка PDF (storybook)", uk: "Іменна казка PDF (storybook)", en: "Storybook (storybook)" }, value: "storybook" },
                     { label: { ru: "Оживление фото (photo_animation)", uk: "Оживлення фото (photo_animation)", en: "Photo Animation" }, value: "photo_animation" },
@@ -485,6 +496,27 @@ export const Services: CollectionConfig = {
           ],
         },
         {
+          name: "albumAssemblyPriceUah",
+          type: "number",
+          label: { ru: "Монтаж одного альбома (₴)", en: "Assembly per album (UAH)" },
+          defaultValue: PHOTO_ALBUM_TARIFF.assemblyPriceUah, min: 0, max: 10000,
+          validate: (value: unknown) => value == null || (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 10000) || "Введите целое число от 0 до 10000.",
+          admin: { condition: (data) => data.serviceKey === "photo_album" },
+        },
+        {
+          name: "albumPerPhotoPriceUah",
+          type: "number",
+          label: { ru: "Оживление одного кадра альбома (₴)", en: "Animation per album photo (UAH)" },
+          defaultValue: PHOTO_ALBUM_TARIFF.perPhotoPriceUah, min: 1, max: 2000,
+          validate: (value: unknown) => value == null || (typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 2000) || "Введите целое число от 1 до 2000.",
+          admin: { condition: (data) => data.serviceKey === "photo_album" },
+        },
+        {
+          name: "albumBuiltinMusic", type: "checkbox", defaultValue: true,
+          label: { ru: "Предлагать встроенную музыку", en: "Offer built-in music" },
+          admin: { condition: (data) => data.serviceKey === "photo_album" },
+        },
+        {
           name: "basePriceUah",
           type: "number",
           required: true,
@@ -497,6 +529,7 @@ export const Services: CollectionConfig = {
             en: "Base Price (UAH)",
           },
           admin: {
+            condition: (data) => data.serviceKey !== "photo_album",
             description: {
               ru: "0 — цена не показывается (если услуга концептуальная/скоро).",
               uk: "0 — ціна не показується (якщо послуга концептуальна/скоро).",

@@ -249,6 +249,8 @@ export const DEMO_VIDEOS: DemoVideoItem[] = [
   },
 ];
 
+const albumText = (text: string): BilingualText => ({ ru: text, uk: text });
+
 export const SERVICE_CATALOG: ServiceLandingItem[] = [
   {
     slug: "svyatyj-mykolaj",
@@ -536,6 +538,21 @@ export const SERVICE_CATALOG: ServiceLandingItem[] = [
       },
     ],
     relatedSlugs: ["svyatyj-mykolaj", "kazka", "den-narodzhennya"],
+  },
+  {
+    slug: "ozhyvyty-fotoalbom",
+    serviceId: "photo_album",
+    constructorHref: "/create/photo-album",
+    previewImage: "/samples/photo-animation/5961557.webp",
+    tag: albumText("Семейный фильм"),
+    label: albumText("Живой фотоальбом"),
+    short: albumText("Ваши семейные снимки оживают в одном фильме с музыкой."),
+    h1: albumText("Живой фотоальбом"),
+    seoTitle: albumText("Живой фотоальбом из семейных фотографий | VideoVitannya"),
+    seoDescription: albumText("Соберите семейный фильм из 5–15 фотографий с музыкой, переходами и подписями. Посмотрите первый оживлённый кадр перед оплатой."),
+    intro: albumText("Соберите семейный фильм из 5–15 фотографий. Добавьте свою песню, расставьте снимки по порядку и посмотрите первый оживлённый кадр перед оплатой."),
+    heroFootnote: albumText("Один фильм в формате MP4"),
+    sections: [], faq: [], relatedSlugs: ["ozhyvyty-foto"],
   },
   {
     slug: "pisnya-na-zamovlennya",

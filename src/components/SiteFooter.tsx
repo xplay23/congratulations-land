@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronUp, Facebook, Github, Instagram, Link2, Linkedin, Send, Youtube } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useLanguage } from "@/components/LanguageContext";
+import { usePricing } from "@/components/PricingContext";
 import { openCookieSettings } from "@/components/CookieConsent";
 import type { CmsSiteShell, CmsSocialLink } from "@/lib/cms-content";
 
@@ -173,6 +174,7 @@ function SocialLinks({ links, isUk }: { links: CmsSocialLink[]; isUk: boolean })
 
 export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
   const { lang, l } = useLanguage();
+  const { pricing } = usePricing();
   const isUk = lang === "uk";
 
   const defaultColumns: CmsSiteShell["footerColumns"] = [
@@ -191,6 +193,7 @@ export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
           label: isUk ? "Оживлення фото" : "Оживление фото",
           href: "/ozhyvyty-foto",
         },
+          ...(pricing.services.photo_album.enabled ? [{ label: pricing.services.photo_album.title[lang], href: "/ozhyvyty-fotoalbom" }] : []),
       ],
     },
     {

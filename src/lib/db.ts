@@ -82,6 +82,7 @@ async function ensureSchema(pool: Pool): Promise<void> {
         );
 
         CREATE INDEX IF NOT EXISTS idx_app_video_jobs_queue ON app.video_jobs(enqueued_at, order_id);
+        ALTER TABLE app.video_jobs ADD COLUMN IF NOT EXISTS album_manifest JSONB;
 
         CREATE TABLE IF NOT EXISTS app.email_auth_tokens (
           id TEXT PRIMARY KEY,
@@ -299,8 +300,10 @@ export async function createOrder(params: {
 
 export async function getOrderById(id: string): Promise<OrderRecord | null> {
   const pool = await getDb();
+  // These order handlers use the video/storybook payment and access rules.
+  // Albums have their own owner-checked reader and bank state machine.
   const res = await pool.query<RawOrderRow>(
-    "SELECT * FROM app.orders WHERE id = $1",
+    "SELECT * FROM app.orders WHERE id = $1 AND product_type IN ('video','storybook')",
     [id]
   );
   return res.rows[0] ? mapRow(res.rows[0]) : null;
@@ -543,7 +546,7 @@ export async function cleanupExpiredOrders(): Promise<number> {
   const nowIso = new Date().toISOString();
   const res = await pool.query<{ id: string }>(
     `SELECT id FROM app.orders
-     WHERE expires_at < $1 AND result_json IS NOT NULL`,
+     WHERE expires_at < $1 AND result_json IS NOT NULL AND product_type IN ('video','storybook')`,
     [nowIso]
   );
 

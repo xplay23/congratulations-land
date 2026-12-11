@@ -409,8 +409,7 @@ export function HomeRedesign({
           )}
         </div>
 
-        {/* 3 Tactile Gift Portals with matching decorated backgrounds */}
-        <div id="gifts" className="mt-11 scroll-mt-24 grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div id="gifts" className={`mt-11 scroll-mt-24 grid grid-cols-1 gap-5 ${pricing.services.photo_album.enabled ? "sm:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"}`}>
           {videoEnabled && (
             <Link
               href={l("/svyatyj-mykolaj")}
@@ -498,6 +497,18 @@ export function HomeRedesign({
             </Link>
           )}
 
+          {pricing.services.photo_album.enabled && (
+            <Link href={l("/ozhyvyty-fotoalbom")} className="card-pattern-sage group flex min-w-0 flex-col gap-4 rounded-[28px] border border-[var(--color-sage-border)] p-5 hover:shadow-[var(--shadow-card-hover)]">
+              <div className="flex items-center justify-between">
+                <Images className="h-10 w-10 text-[var(--color-sage-ink)]" aria-hidden="true" />
+                <span className="rounded-full bg-[var(--color-surface)] px-3 py-1 text-sm font-bold">от {pricing.services.photo_album.basePriceUah} ₴</span>
+              </div>
+              <img src="/samples/photo-animation/5961557.webp" alt="" className="aspect-[16/10] w-full rounded-2xl object-cover" />
+              <h3 className="font-display text-2xl font-extrabold">{pricing.services.photo_album.title[lang]}</h3>
+              <p className="text-sm text-[var(--color-ink-2)]">{pricing.services.photo_album.description[lang]}</p>
+              <span className="mt-auto inline-flex items-center gap-2 font-semibold">Подробнее <ArrowRight className="h-4 w-4" /></span>
+            </Link>
+          )}
           {photoEnabled && (
             <Link
               href={l("/ozhyvyty-foto")}

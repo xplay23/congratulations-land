@@ -90,7 +90,7 @@ function normalizeQuality(raw: unknown): "low" | "medium" | "high" | "auto" {
   return "medium";
 }
 
-function normalizeReasoningEffort(
+export function normalizeReasoningEffort(
   raw: unknown,
   fallback: ReasoningEffortLevel = "low"
 ): ReasoningEffortLevel {

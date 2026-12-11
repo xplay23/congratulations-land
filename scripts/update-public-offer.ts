@@ -52,7 +52,7 @@ async function main() {
           h1: offer.h1[locale],
           eyebrow: offer.eyebrow[locale],
           subtitle: offer.description[locale],
-          sections: sections.map((block: { blockType: string }) =>
+          sections: sections.map((block: (typeof sections)[number]) =>
             block.blockType === "text" ? { ...block, content } : block,
           ),
           meta: { ...page.meta, title: offer.title[locale], description: offer.description[locale] },

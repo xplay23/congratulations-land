@@ -56,6 +56,7 @@ const navLinkCoreFields = [
           { label: "video", value: "video" },
           { label: "storybook", value: "storybook" },
           { label: "photo_animation", value: "photo_animation" },
+          { label: "photo_album", value: "photo_album" },
           { label: "song", value: "song" },
           { label: "postcard", value: "postcard" },
         ],

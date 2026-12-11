@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cleanupExpiredOrders, getOrdersByEmail } from "@/lib/db";
 import { clearVerifiedEmailCookie, getVerifiedEmailFromCookie } from "@/lib/session";
 import { listPhotoOrdersForCustomer } from "@/lib/photo-animation/orders";
+import { listAlbumOrdersForCustomer } from "@/lib/photo-album/orders";
 import type { StorybookResult } from "@/lib/types";
 
 function extractOrderChildName(payload: unknown): string | null {
@@ -30,7 +31,7 @@ export async function GET() {
     return NextResponse.json({ authenticated: false, email: null, orders: [] });
   }
 
-  const orders = (await getOrdersByEmail(email)).map((o) => {
+  const orders = (await getOrdersByEmail(email)).filter(o => String(o.productType) !== "photo_album").map((o) => {
     const daysLeft = Math.max(
       0,
       Math.ceil((new Date(o.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
@@ -65,7 +66,7 @@ export async function GET() {
   return NextResponse.json({
     authenticated: true,
     email,
-    orders: [...orders, ...await listPhotoOrdersForCustomer(email)].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    orders: [...orders, ...await listPhotoOrdersForCustomer(email), ...await listAlbumOrdersForCustomer(email)].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   });
 }
 

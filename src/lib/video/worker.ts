@@ -1,6 +1,8 @@
 import { failOrderGeneration, getDb, updateOrderProgress } from "@/lib/db";
 import { deleteVideoInputs, deleteVideoUploads } from "@/lib/storage";
 import type { OrderStatus, VideoOrderPayload } from "@/lib/types";
+import type { AlbumManifest } from "./album-render";
+import { processAlbumAssembly } from "./album-queue";
 
 const MAX_ATTEMPTS = 2;
 
@@ -31,15 +33,24 @@ export async function processNextVideoJob(): Promise<boolean> {
       order_id: string;
       attempts: number;
       status: OrderStatus;
+      product_type: string;
+      progress_step: string;
+      mono_status: string | null;
+      album_manifest: AlbumManifest | null;
       payload_json: VideoOrderPayload;
       expires_at: Date;
     }>(`
-      SELECT j.order_id, j.attempts, o.status, o.payload_json, o.expires_at
+      SELECT j.order_id, j.attempts, j.album_manifest, o.product_type, o.progress_step,
+             o.mono_status, o.status, o.payload_json, o.expires_at
       FROM app.video_jobs j JOIN app.orders o ON o.id = j.order_id
       ORDER BY j.enqueued_at, j.order_id
       LIMIT 1
     `);
     if (!job) return false;
+    if (job.product_type === "photo_album") {
+      await processAlbumAssembly(client, job, MAX_ATTEMPTS);
+      return true;
+    }
 
     const { order_id: orderId, payload_json: payload } = job;
     if (job.status === "generating") {

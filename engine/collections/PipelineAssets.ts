@@ -200,6 +200,27 @@ export const PipelineAssets: CollectionConfig = {
       ],
     },
     {
+      name: "albumMusicAllowed",
+      type: "checkbox",
+      defaultValue: false,
+      label: { ru: "Предлагать для фотоальбомов", en: "Offer for photo albums" },
+      admin: {
+        condition: (data) => data.assetKind === "bgm",
+        description: "При включении фонограмма доступна для прослушивания на сайте и монтажа в клиентские фильмы.",
+      },
+    },
+    {
+      name: "albumMusicLicense",
+      type: "text",
+      label: { ru: "Основание использования фонограммы", en: "Music licence or ownership" },
+      admin: { condition: (data) => data.assetKind === "bgm" && data.albumMusicAllowed === true },
+      validate: (value: unknown, { data }: { data: unknown }) => {
+        const asset = data as { assetKind?: string; albumMusicAllowed?: boolean };
+        return asset.assetKind !== "bgm" || !asset.albumMusicAllowed || Boolean(typeof value === "string" && value.trim())
+          || "Укажите автора или лицензию, разрешающую прослушивание и использование фонограммы в клиентских фильмах.";
+      },
+    },
+    {
       name: "notes",
       type: "textarea",
       label: { ru: "Заметки", uk: "Нотатки", en: "Notes" },

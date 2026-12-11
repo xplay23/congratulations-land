@@ -5,6 +5,7 @@ import { verifyMonoWebhookSignature } from "@/lib/payments/mono";
 import { triggerStorybookFinalization } from "@/lib/storybook/pipeline";
 import type { StorybookResult } from "@/lib/types";
 import { onPhotoInvoice } from "@/lib/photo-animation/orders";
+import { onAlbumInvoice } from "@/lib/photo-album/orders";
 import { getAppBaseUrl } from "@/lib/url";
 
 export async function POST(req: NextRequest) {
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
       receiptUrl?: string;
     };
 
+    if (await onAlbumInvoice(event.invoiceId)) return NextResponse.json({ ok: true });
     const order = await getOrderByInvoiceId(event.invoiceId);
     if (!order) {
       const handled = await onPhotoInvoice(event.invoiceId, event.status);

@@ -1406,6 +1406,21 @@ export interface CmsShowcasesBundle {
   storybooks: DemoStorybookItem[];
 }
 
+export async function getPhotoAlbumExamples(locale: Lang) {
+  return withCache(`photo-album-examples:${locale}`, async () => {
+    const payload = await getPayload();
+    const result = await payload.find({
+      collection: "showcases", where: { kind: { equals: "photo_album" } },
+      locale, depth: 1, sort: "sortOrder", limit: 12,
+    });
+    return result.docs.flatMap(doc => {
+      const videoUrl = resolveMediaUrl(doc.mediaFile, asString(doc.mediaUrl));
+      if (!videoUrl) return [];
+      return [{ id: doc.id, title: doc.title, videoUrl, posterUrl: resolveMediaUrl(doc.posterFile, asString(doc.posterUrl)) }];
+    });
+  });
+}
+
 export async function getCmsShowcases(
   locale: Lang
 ): Promise<CmsShowcasesBundle> {

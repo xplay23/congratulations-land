@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
+import { usePricing } from "@/components/PricingContext";
 import {
   IconLivingPhoto,
   IconStepReceive,
@@ -45,7 +46,7 @@ interface OrderSummary {
 
 function ProductSpotIcon({ type }: { type: OrderProductKind }) {
   if (type === "storybook") return <IconStorybook className="h-12 w-12 shrink-0" />;
-  if (type === "photo_animation") return <IconLivingPhoto className="h-12 w-12 shrink-0" />;
+  if (type === "photo_animation" || type === "photo_album") return <IconLivingPhoto className="h-12 w-12 shrink-0" />;
   return <IconVideoGift className="h-12 w-12 shrink-0" />;
 }
 
@@ -60,6 +61,7 @@ function formatShortDate(iso: string, isUk: boolean): string {
 
 function MyOrdersInner() {
   const { lang, l } = useLanguage();
+  const albumPricing = usePricing().pricing.services.photo_album;
   const isUk = lang === "uk";
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -186,6 +188,7 @@ function MyOrdersInner() {
       video: 0,
       storybook: 0,
       photo_animation: 0,
+      photo_album: 0,
     };
     for (const o of orders) {
       counts[o.productType] = (counts[o.productType] || 0) + 1;
@@ -214,6 +217,9 @@ function MyOrdersInner() {
         label: isUk ? "Оживлення фото" : "Оживление фото",
         count: counts.photo_animation,
       });
+    }
+    if (counts.photo_album > 0) {
+      tabs.push({ key: "photo_album", label: "Фотоальбомы", count: counts.photo_album });
     }
     return tabs;
   }, [orders, isUk]);
@@ -473,6 +479,11 @@ function MyOrdersInner() {
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-3 pt-1">
+            {albumPricing?.enabled && !albumPricing.comingSoon && (
+              <Link href={l("/create/photo-album")} className="btn-secondary px-5 py-3 text-sm">
+                Создать фотоальбом
+              </Link>
+            )}
             <Link href={l("/create/video")} className="btn-primary px-5 py-3 text-sm">
               <Sparkles className="h-4 w-4" />
               {isUk ? "Створити відео" : "Создать видео"}
@@ -533,7 +544,8 @@ function MyOrdersInner() {
                         </span>
                       ) : (
                         <span className="rounded-full bg-[var(--color-paper-2)] px-2.5 py-0.5 font-semibold text-[var(--color-ink-2)]">
-                          {o.status}
+                          {o.productType === "photo_album" && o.status === "draft" ? "Черновик"
+                            : o.productType === "photo_album" && o.status === "failed" ? "Заказ не завершён" : o.status}
                         </span>
                       )}
 

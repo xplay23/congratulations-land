@@ -44,10 +44,18 @@ export async function GET(req: NextRequest) {
 
   const items = orders.map((o) => {
     const isStorybook = o.productType === "storybook";
+    const isAlbum = o.productType === "photo_album";
+    const album = isAlbum ? o.payload as unknown as {
+      state?: string; scenes?: { done?: boolean; attempts?: number; task?: unknown }[];
+    } : null;
+    const albumScenes = album?.scenes?.map((scene, index) => ({
+      number: index + 1, status: scene.done ? "Готов" : scene.task ? "Обрабатывается" : "В очереди",
+      attempts: scene.attempts ?? 0,
+    }));
     const sbPayload = isStorybook ? (o.payload as StorybookOrderPayload) : null;
-    const vidPayload = !isStorybook ? (o.payload as VideoOrderPayload) : null;
+    const vidPayload = o.productType === "video" ? (o.payload as VideoOrderPayload) : null;
     const sbResult = isStorybook ? (o.result as StorybookResult | null) : null;
-    const vidResult = !isStorybook ? (o.result as VideoResult | null) : null;
+    const vidResult = o.productType === "video" ? (o.result as VideoResult | null) : null;
 
     const revenueKopiykas = o.status === "paid" ? o.priceKopiykas : 0;
     const aiCostKopiykas = o.aiCost?.totalUahKopiykas ?? null;
@@ -67,13 +75,14 @@ export async function GET(req: NextRequest) {
       progressLabel: getProgressLabel(o.progressStep, o.lang),
       progressPercent: o.progressPercent,
       errorMessage: o.errorMessage || null,
-      childName: o.payload.childName,
+      childName: isAlbum ? "" : o.payload.childName,
       title:
+        isAlbum ? "Живой фотоальбом" :
         sbResult?.title ||
         (isStorybook
           ? `${o.payload.childName} (${sbPayload?.pageCount || 6} стор.)`
           : `Відео: ${o.payload.childName}`),
-      metaSummary: isStorybook
+      metaSummary: isAlbum ? { albumScenes, generationStage: album?.state } : isStorybook
         ? {
             pageCount: sbPayload?.pageCount || 6,
             pagesIllustrated,
@@ -94,17 +103,17 @@ export async function GET(req: NextRequest) {
       aiCostKopiykas,
       marginKopiykas,
       monoInvoiceId: o.monoInvoiceId || null,
-      monoPaymentUrl: o.monoPaymentUrl || null,
+      monoPaymentUrl: isAlbum ? null : o.monoPaymentUrl || null,
       monoStatus: o.monoStatus || null,
       receiptUrl: o.receiptUrl || null,
       customerEmail: o.customerEmail || null,
       telegramChatId: o.telegramChatId || null,
       aiEditsUsed: o.aiEditsUsed,
       aiEditsLimit: o.aiEditsLimit,
-      hasResult: Boolean(o.result),
-      orderUrl: `/orders/${o.id}?token=${encodeURIComponent(o.accessToken)}`,
+      hasResult: isAlbum ? o.status === "paid" : Boolean(o.result),
+      orderUrl: isAlbum ? `${o.lang === "ru" ? "/ru" : ""}/album-orders/${o.id}` : `/orders/${o.id}?token=${encodeURIComponent(o.accessToken)}`,
       downloadUrl:
-        o.status === "paid"
+        !isAlbum && o.status === "paid"
           ? `/api/orders/${o.id}/download?token=${encodeURIComponent(o.accessToken)}`
           : null,
       expiresAt: o.expiresAt,
