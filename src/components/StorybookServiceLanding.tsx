@@ -53,14 +53,7 @@ import type {
 } from "@/lib/cms-content";
 import type { ArtStyle, LayoutMode } from "@/lib/types";
 
-const STORYBOOK_STYLES = [
-  { ru: "Акварель", uk: "Акварель", src: "/samples/style_watercolor.jpg" },
-  { ru: "Гуашь и карандаш", uk: "Гуаш і олівець", src: "/samples/style_pencil.jpg" },
-  { ru: "Книжная сказка", uk: "Книжкова казка", src: "/samples/style_folk.jpg" },
-  { ru: "2D-мультфильм", uk: "2D-мультфільм", src: "/samples/style_2d.jpg" },
-  { ru: "3D-анимация", uk: "3D-анімація", src: "/samples/style_3d.jpg" },
-  { ru: "Пластилин", uk: "Пластилін", src: "/samples/style_clay.jpg" },
-];
+import { StoryPortraits } from "./StoryPortraits";
 
 const ART_STYLE_LABELS: Record<ArtStyle, { uk: string; ru: string }> = {
   watercolor_classic: { uk: "Класична акварель", ru: "Классическая акварель" },
@@ -646,33 +639,17 @@ export function StorybookServiceLanding({
           <h2 className="font-display text-3xl font-extrabold leading-[1.15] text-[var(--color-ink)] sm:text-4xl">
             <IconPalette className="mr-2.5 inline-block h-9 w-9 align-[-0.2em] sm:mr-3 sm:h-11 sm:w-11" />
             {isUk
-              ? "6 художніх стилів і 2 формати верстки"
-              : "6 художественных стилей и 2 формата вёрстки"}
+              ? "6 художніх стилів ілюстрацій"
+              : "Одна фотография — шесть сказочных образов"}
           </h2>
           <p className="text-sm leading-relaxed text-[var(--color-ink-2)] sm:text-base">
             {isUk
               ? "Оберіть настрій книги під вік дитини — від ніжної акварелі до об’ємної 3D-анімації та пластилінового мультфільму."
-              : "Выберите настроение книги под возраст ребёнка — от нежной акварели до объёмной 3D-анимации и пластилинового мультфильма."}
+              : "Выберите стиль и посмотрите, как девочка на фотографии становится героиней сказки."}
           </p>
         </div>
 
-        {/* 6 Bare Art-Style Prints */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {STORYBOOK_STYLES.map((style) => (
-            <figure key={style.src} className="group space-y-2.5">
-              <div className="overflow-hidden rounded-2xl shadow-xs">
-                <img
-                  src={style.src}
-                  alt={isUk ? style.uk : style.ru}
-                  className="aspect-square w-full object-cover transition duration-300 group-hover:scale-105"
-                />
-              </div>
-              <figcaption className="text-center text-xs font-semibold text-[var(--color-ink)] sm:text-sm">
-                {isUk ? style.uk : style.ru}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+        <StoryPortraits lang={lang} href={l(orderHref)} />
 
         {/* Full-Bleed Split Organic Wave Band: Left Butter (Classic) | Wavy Cutout | Right Sky (Panorama) */}
         <div className="space-y-8 pt-6 sm:pt-8">
