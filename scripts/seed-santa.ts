@@ -268,6 +268,7 @@ async function seed() {
       data: {
         title: copy.title,
         variationSlug: slug,
+        ...(!variationId ? { priceOverrideUah: 200 } : {}),
         service: parent.id,
         videoTemplate: id,
         pipelineTemplateId: slug,
