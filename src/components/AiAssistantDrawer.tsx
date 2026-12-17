@@ -186,7 +186,7 @@ export function AiAssistantDrawer({ greeting, supportUrl }: { greeting: string; 
   }
 
   return (
-    <div className="fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 sm:right-6">
+    <div className="album-assistant fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 sm:right-6">
       {assistantOpen && (
         <section
           aria-label={title}

@@ -131,12 +131,12 @@ export const DEFAULT_PRICING_CONFIG: PricingConfig = {
       id: "photo_album",
       stage: 3,
       enabled: false,
-      title: { ru: "Живой фотоальбом", uk: "Живой фотоальбом" },
+      title: { ru: "Живой фотоальбом", uk: "Живий фотоальбом" },
       description: {
         ru: "Фильм из семейных снимков с музыкой, переходами и вашими подписями.",
-        uk: "Фильм из семейных снимков с музыкой, переходами и вашими подписями.",
+        uk: "Фільм із родинних світлин із музикою, переходами й вашими підписами.",
       },
-      ctaLabel: { ru: "Создать альбом", uk: "Создать альбом" },
+      ctaLabel: { ru: "Создать альбом", uk: "Створити альбом" },
       basePriceUah: quotePhotoAlbum(PHOTO_ALBUM_LIMITS.minPhotos, PHOTO_ALBUM_TARIFF),
     },
     song: {

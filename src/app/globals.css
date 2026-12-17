@@ -1,5 +1,6 @@
 /* Hallmark · genre: playful · macrostructure: open-desk-product-stories · design-system: DESIGN.md · designed-as-app */
 @import "tailwindcss";
+@import "./album.css";
 
 :root {
   /* Core warm tactile paper palette */

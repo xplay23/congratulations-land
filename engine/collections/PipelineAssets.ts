@@ -221,6 +221,24 @@ export const PipelineAssets: CollectionConfig = {
       },
     },
     {
+      type: "row",
+      admin: { condition: data => data.assetKind === "bgm" && data.albumMusicAllowed === true },
+      fields: [
+        { name: "albumMood", type: "text", label: "Настроение", maxLength: 36 },
+        { name: "albumArtist", type: "text", label: "Автор", maxLength: 100 },
+        { name: "albumInstruments", type: "text", label: "Инструменты", maxLength: 100 },
+        { name: "albumSort", type: "number", label: "Порядок в подборке", min: 0 },
+        { name: "albumStart", type: "number", label: "Начало фрагмента, сек.", min: 0, max: 1800,
+          validate: (value: number | null | undefined, {data}: {data: unknown}) => {
+            const duration = Number((data as {durationSec?: number})?.durationSec);
+            if (!value) return true;
+            return Number.isInteger(value) && value >= 0 && value <= 1800 && (!duration || value < duration)
+              || "Укажите целую секунду в пределах записи.";
+          }
+        },
+      ]
+    },
+    {
       name: "notes",
       type: "textarea",
       label: { ru: "Заметки", uk: "Нотатки", en: "Notes" },

@@ -151,13 +151,13 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
       }`}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link href={l("/")} className="flex shrink-0 items-center gap-2.5">
+        <Link href={l("/")} className="flex shrink-0 items-center gap-2.5 max-[360px]:gap-1">
           <img
             src={logoUrl}
             alt={brandName}
             className="h-9 w-9 object-contain sm:h-10 sm:w-10"
           />
-          <span className="font-display text-xl font-extrabold tracking-tight text-[var(--color-ink)]">
+          <span className="font-display text-xl max-[360px]:text-[15px] font-extrabold tracking-tight text-[var(--color-ink)]">
             {brandName}
           </span>
         </Link>

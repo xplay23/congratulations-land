@@ -1,10 +1,16 @@
 "use client";
 
+import { albumCopy } from "@/lib/photo-album/copy";
 import { useState, type FormEvent } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 
-export function PhotoAlbumEmail({ onVerified }: { onVerified: (email: string) => void }) {
+export function PhotoAlbumEmail({
+  onVerified,
+}: {
+  onVerified: (email: string) => void;
+}) {
   const { lang } = useLanguage();
+  const t = albumCopy(lang);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
@@ -17,15 +23,24 @@ export function PhotoAlbumEmail({ onVerified }: { onVerified: (email: string) =>
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/auth/email/${sent ? "verify" : "request"}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(sent ? { email: email.trim(), code } : { email: email.trim(), lang }),
-      });
+      const response = await fetch(
+        `/api/auth/email/${sent ? "verify" : "request"}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            sent
+              ? { email: email.trim(), code }
+              : { email: email.trim(), lang },
+          ),
+        },
+      );
       const data = await response.json();
       if (!response.ok) {
         throw new Error(
-          sent ? "Проверьте код или запросите новый." : "Не удалось отправить письмо. Попробуйте ещё раз.",
+          sent
+            ? t("Проверьте код или запросите новый.")
+            : t("Не удалось отправить письмо. Попробуйте ещё раз."),
         );
       }
       if (sent) {
@@ -35,7 +50,11 @@ export function PhotoAlbumEmail({ onVerified }: { onVerified: (email: string) =>
         setDevCode(data.devPreview?.otpCode || "");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Не удалось подтвердить почту.");
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t("Не удалось подтвердить почту."),
+      );
     } finally {
       setBusy(false);
     }
@@ -43,12 +62,18 @@ export function PhotoAlbumEmail({ onVerified }: { onVerified: (email: string) =>
 
   return (
     <form onSubmit={submit} className="tactile-card space-y-4 p-5 sm:p-7">
-      <h2 className="font-display text-xl font-bold">Подтвердите почту</h2>
+      <h2 className="font-display text-xl font-bold">
+        {t("Подтвердите почту")}
+      </h2>
       <p className="text-sm text-[var(--color-ink-2)]">
-        По этой почте вы сможете вернуться к альбому с другого устройства.
+        {t(
+          "По этой почте вы сможете вернуться к альбому с другого устройства.",
+        )}
       </p>
       <label className="block max-w-sm space-y-1 text-sm font-semibold">
-        <span>{sent ? `Код из письма на ${email}` : "Электронная почта"}</span>
+        <span>
+          {sent ? t("Код из письма на {0}", email) : t("Электронная почта")}
+        </span>
         {sent ? (
           <input
             key="otp"
@@ -75,7 +100,11 @@ export function PhotoAlbumEmail({ onVerified }: { onVerified: (email: string) =>
           />
         )}
       </label>
-      {devCode && <p className="text-sm">Тестовый код: {devCode}</p>}
+      {devCode && (
+        <p className="text-sm">
+          {t("Тестовый код:")} {devCode}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm">
           {error}
@@ -83,7 +112,7 @@ export function PhotoAlbumEmail({ onVerified }: { onVerified: (email: string) =>
       )}
       <div className="flex flex-wrap gap-3">
         <button disabled={busy} className="btn-primary px-5 py-2.5">
-          {sent ? "Подтвердить код" : "Получить код"}
+          {sent ? t("Подтвердить код") : t("Получить код")}
         </button>
         {sent && (
           <button
@@ -97,7 +126,7 @@ export function PhotoAlbumEmail({ onVerified }: { onVerified: (email: string) =>
               setError("");
             }}
           >
-            Указать почту заново
+            {t("Указать почту заново")}
           </button>
         )}
       </div>

@@ -247,7 +247,7 @@ export function PhotoAnimationServiceLanding({
             </div>
 
             {albumService && <p className="text-sm text-[var(--color-ink-2)]">
-              Несколько снимков? <Link href={l(`/${albumService.slug}`)} className="font-semibold underline">{albumService.title}</Link>
+              {isUk ? "Кілька світлин?" : "Несколько снимков?"} <Link href={l(`/${albumService.slug}`)} className="font-semibold underline">{albumService.title}</Link>
             </p>}
             {/* Primary & Secondary CTA pills with icons */}
             <div className="flex flex-wrap items-center gap-3 pt-1">

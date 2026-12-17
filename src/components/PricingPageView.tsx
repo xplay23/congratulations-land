@@ -104,7 +104,7 @@ export function PricingPageView({
                   {!isOrderable ? (
                     <span className="text-sm font-semibold text-[var(--color-muted)]">—</span>
                   ) : svcKey === "photo_album" ? (
-                    `от ${priceUah} ₴`
+                    `${isUk ? "від" : "от"} ${priceUah} ₴`
                   ) : svcKey === "storybook" ? (
                     isUk ? `від ${sbBasePrice} ₴` : `от ${sbBasePrice} ₴`
                   ) : (

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   consumeTelegramDeliveryToken,
+  getDb,
   getOrderById,
   getRuntimeState,
   setOrderTelegramChat,
@@ -165,6 +166,41 @@ export async function deliverOrderToTelegramChat(params: {
   return { delivered: "file", sizeBytes: stat.size };
 }
 
+async function deliverAlbum(id: string, chatId: number, baseUrl: string) {
+  const db = await getDb();
+  const { rows } = await db.query<{ lang: OrderRecord["lang"] }>(
+    `SELECT lang FROM app.orders WHERE id=$1 AND product_type='photo_album' AND status='paid'
+     AND payload_json->>'state'='paid' AND expires_at>NOW()`, [id],
+  );
+  if (!rows[0]) return false;
+  const { albumDir } = await import("@/lib/photo-album/media");
+  const { albumCopy } = await import("@/lib/photo-album/copy");
+  const { lang } = rows[0];
+  const t = albumCopy(lang);
+  const file = path.join(albumDir(id), "album.mp4");
+  const stat = await fs.promises.stat(file).catch(() => null);
+  if (!stat?.isFile()) return false;
+  if (stat.size <= TELEGRAM_SAFE_UPLOAD_BYTES) {
+    const form = new FormData();
+    form.set("chat_id", String(chatId));
+    form.set("video", new Blob([new Uint8Array(await fs.promises.readFile(file))], { type: "video/mp4" }), "photo-album.mp4");
+    form.set("supports_streaming", "true");
+    form.set("caption", t("Ваш фотоальбом готов"));
+    await sendTelegramChatAction(chatId, "upload_video");
+    try {
+      await tgApi("sendVideo", form);
+      return true;
+    } catch {
+      console.warn("[photo-album] Telegram upload failed, sending order link");
+    }
+  }
+  await sendTelegramTextMessage(chatId, t("Откройте заказ, чтобы скачать семейный фильм."), {
+    label: t("Скачать фильм"),
+    url: baseUrl + (lang === "ru" ? "/ru" : "") + "/album-orders/" + id,
+  });
+  return true;
+}
+
 export async function processTelegramUpdate(
   update: TelegramUpdate,
   baseUrl: string
@@ -207,6 +243,9 @@ export async function processTelegramUpdate(
   }
 
   const order = await getOrderById(consumed.orderId);
+  if (!order && await deliverAlbum(consumed.orderId, chatId, baseUrl)) {
+    return { handled: true, deliveredOrderId: consumed.orderId };
+  }
   if (!order || order.status !== "paid" || !order.result) {
     await sendTelegramTextMessage(chatId, "Замовлення не знайдено або ще не оплачене.");
     return { handled: true };

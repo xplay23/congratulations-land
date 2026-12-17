@@ -1,3 +1,4 @@
+import { albumCopy } from "@/lib/photo-album/copy";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { copyFile, mkdir, readdir, rm } from "node:fs/promises";
@@ -68,6 +69,7 @@ type Album = {
   dedication?: string;
   musicStart?: number;
   musicConsentAt?: number;
+  style?: "classic" | "paper" | "retro" | "cinema";
   aspect: Aspect;
   endpoint?: string;
   profile?: FalPhotoProfile;
@@ -104,6 +106,7 @@ const previewSchema = z.object({
   musicStart: z.number().finite().min(0).max(1800).default(0),
   title: z.string().trim().max(80).optional(),
   dedication: z.string().trim().max(160).optional(),
+  style: z.enum(["classic", "paper", "retro", "cinema"]).default("classic"),
   aspect: z.enum(["16:9", "9:16"]).default("16:9"),
 });
 
@@ -280,6 +283,7 @@ function publicAlbum(row: Row) {
         : undefined,
     title: canReview ? b.title : undefined,
     dedication: canReview ? b.dedication : undefined,
+    style: b.style,
     aspect: b.aspect,
     durationSeconds: b.durationSeconds,
     scenes: canReview
@@ -362,6 +366,7 @@ async function requestPreview(client: PoolClient, row: Row, data: unknown) {
   Object.assign(b, {
     scenes,
     state: "previewing",
+    style: input.style,
     aspect: input.aspect,
     profile,
     durationSeconds: config.preset.duration,
@@ -622,6 +627,7 @@ async function tick(client: PoolClient, row: Row) {
             title: b.title,
             dedication: b.dedication,
             musicStart: b.musicStart,
+            style: b.style,
             aspect: b.aspect,
           },
           client,
@@ -678,12 +684,10 @@ async function tick(client: PoolClient, row: Row) {
     if (!b.notified) {
       b.nextTick = now + 15 * 60_000;
       await save(client, row);
-      const subject = row.lang === "ru" ? "Ваш фотоальбом готов" : "Your photo album is ready";
+      const subject = albumCopy(row.lang)("Ваш фотоальбом готов");
       const url = b.origin + returnPath(row);
       const text =
-        row.lang === "ru"
-          ? "Откройте заказ, чтобы скачать семейный фильм."
-          : "Open your order to download your family film.";
+        albumCopy(row.lang)("Откройте заказ, чтобы скачать семейный фильм.");
       const safeUrl = url.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
       await sendEmail({
         to: row.email,
@@ -746,7 +750,7 @@ export async function listAlbumOrdersForCustomer(email: string) {
       productType: "photo_album",
       lang: row.lang,
       status: row.status,
-      title: row.lang === "ru" ? "Оживление фотоальбома" : "Animated photo album",
+      title: albumCopy(row.lang)("Оживление фотоальбома"),
       priceKopiykas: view.priceKopiykas,
       createdAt: row.created_at.toISOString(),
       expiresAt: view.expiresAt,

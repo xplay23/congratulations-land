@@ -1413,6 +1413,13 @@ export interface CmsShowcasesBundle {
 }
 
 export async function getPhotoAlbumExamples(locale: Lang) {
+  function albumMedia(url: string) {
+    if (locale !== "uk") return url;
+    return url.replace(
+      /^\/samples\/photo-album\/(mom\.(?:mp4|webp))$/,
+      "/samples/photo-album/uk/$1"
+    );
+  }
   return withCache(`photo-album-examples:${locale}`, async () => {
     const payload = await getPayload();
     const result = await payload.find({
@@ -1422,7 +1429,8 @@ export async function getPhotoAlbumExamples(locale: Lang) {
     return result.docs.flatMap(doc => {
       const videoUrl = resolveMediaUrl(doc.mediaFile, asString(doc.mediaUrl));
       if (!videoUrl) return [];
-      return [{ id: doc.id, title: doc.title, videoUrl, posterUrl: resolveMediaUrl(doc.posterFile, asString(doc.posterUrl)) }];
+      const posterUrl = resolveMediaUrl(doc.posterFile, asString(doc.posterUrl));
+      return [{ id: doc.id, title: doc.title, videoUrl: albumMedia(videoUrl), posterUrl: posterUrl && albumMedia(posterUrl) }];
     });
   });
 }

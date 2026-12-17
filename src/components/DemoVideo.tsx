@@ -10,7 +10,7 @@ type DemoVideoProps = Omit<ComponentPropsWithoutRef<"video">, "src" | "controlsL
 };
 
 // Only bundled samples have a mobile sibling. CMS uploads keep their original URL.
-const responsiveSample = /^\/samples\/(?:demo_(?:santa|video)_(?:ru|uk)|(?:santa|nicholas)_hero_bg|photo-album\/family-film)\.mp4$/;
+const responsiveSample = /^\/samples\/(?:demo_(?:santa|video)_(?:ru|uk)|(?:santa|nicholas)_hero_bg|photo-album\/(?:uk\/)?(?:mom|archive))\.mp4$/;
 
 export function DemoVideo(props: DemoVideoProps) {
   return <DemoPlayer key={props.src} {...props} />;

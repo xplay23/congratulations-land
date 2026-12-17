@@ -1,3 +1,4 @@
+import { albumCopy } from "@/lib/photo-album/copy";
 import type { AgeGroup, ArtStyle, Lang, LayoutMode, ServiceId } from "./types";
 
 export interface BilingualText {
@@ -249,7 +250,7 @@ export const DEMO_VIDEOS: DemoVideoItem[] = [
   },
 ];
 
-const albumText = (text: string): BilingualText => ({ ru: text, uk: text });
+const albumText = (text: string): BilingualText => ({ ru: text, uk: albumCopy("uk")(text) });
 
 export const SERVICE_CATALOG: ServiceLandingItem[] = [
   {

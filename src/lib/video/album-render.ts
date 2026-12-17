@@ -12,6 +12,7 @@ export interface AlbumManifest {
   output: string;
   title?: string;
   dedication?: string;
+  style?: "classic" | "paper" | "retro" | "cinema";
   aspect?: "16:9" | "9:16";
 }
 
@@ -35,7 +36,12 @@ async function probe(file: string) {
     { timeout: 15000, windowsHide: true },
   );
   return JSON.parse(stdout) as {
-    streams: { codec_type: string; duration?: string; width?: number; height?: number }[];
+    streams: {
+      codec_type: string;
+      duration?: string;
+      width?: number;
+      height?: number;
+    }[];
     format: { duration?: string };
   };
 }
@@ -43,7 +49,16 @@ async function probe(file: string) {
 function ffmpeg(cwd: string, args: string[]) {
   return execute(
     "ffmpeg",
-    ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-filter_threads", "1", ...args],
+    [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-nostdin",
+      "-y",
+      "-filter_threads",
+      "1",
+      ...args,
+    ],
     { cwd, timeout: 180000, killSignal: "SIGKILL", windowsHide: true },
   );
 }
@@ -75,18 +90,26 @@ export async function renderAlbum(orderId: string, manifest: AlbumManifest) {
   const root = path.resolve("storage", "photo-albums", assertSafeId(orderId));
   const cache = path.join(root, "render-cache");
   const localFile = (file: string) => {
-    if (typeof file !== "string" || !path.isAbsolute(file)) throw new Error("Invalid album file");
+    if (typeof file !== "string" || !path.isAbsolute(file))
+      throw new Error("Invalid album file");
     const relative = path.relative(root, file);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Invalid album path");
     return path.resolve(file);
   };
-  if (!Array.isArray(manifest.scenes) || manifest.scenes.length < 5 || manifest.scenes.length > 15) {
+  if (
+    !Array.isArray(manifest.scenes) ||
+    manifest.scenes.length < 5 ||
+    manifest.scenes.length > 15
+  ) {
     throw new Error("Expected 5 to 15 album scenes");
   }
   const music = localFile(manifest.music);
   const portrait = manifest.aspect === "9:16";
   const [width, height] = portrait ? [1080, 1920] : [1920, 1080];
+  const style = manifest.style ?? "classic";
+  const paper = style === "paper";
+  const inset = paper ? 96 : style === "retro" ? 42 : 0;
   const output = localFile(manifest.output);
   const musicStart = manifest.musicStart ?? 0;
   const soundtrack = await probe(music);
@@ -99,7 +122,10 @@ export async function renderAlbum(orderId: string, manifest: AlbumManifest) {
     throw new Error("Invalid album soundtrack or start time");
   }
   await mkdir(cache, { recursive: true });
-  await copyFile(path.resolve("assets/fonts/georgia.ttf"), path.join(cache, "album.ttf"));
+  await copyFile(
+    path.resolve("assets/fonts/georgia.ttf"),
+    path.join(cache, "album.ttf"),
+  );
   const playlist: string[] = [];
   let total = 0;
   for (const [index, scene] of manifest.scenes.entries()) {
@@ -107,7 +133,12 @@ export async function renderAlbum(orderId: string, manifest: AlbumManifest) {
     const media = await probe(input);
     const video = media.streams.find((stream) => stream.codec_type === "video");
     const duration = Number(video?.duration ?? media.format.duration);
-    if (!video || !Number.isFinite(duration) || duration < 0.5 || duration > 16) {
+    if (
+      !video ||
+      !Number.isFinite(duration) ||
+      duration < 0.5 ||
+      duration > 16
+    ) {
       throw new Error("Invalid album scene");
     }
     const frames = Math.round(duration * fps);
@@ -119,7 +150,19 @@ export async function renderAlbum(orderId: string, manifest: AlbumManifest) {
     ];
     const meta = await stat(input);
     const key = createHash("sha256")
-      .update(JSON.stringify([5, width, height, input, meta.size, meta.mtimeMs, frames, texts]))
+      .update(
+        JSON.stringify([
+          6,
+          style,
+          width,
+          height,
+          input,
+          meta.size,
+          meta.mtimeMs,
+          frames,
+          texts,
+        ]),
+      )
       .digest("hex");
     const name = key + ".mp4";
     const ready = path.join(cache, name);
@@ -127,19 +170,27 @@ export async function renderAlbum(orderId: string, manifest: AlbumManifest) {
     if (!exists?.size) {
       const filters = [
         `fps=${fps}`,
-        `scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2`,
-        `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=0x191714`,
+        `scale=${width - inset}:${height - inset}:force_original_aspect_ratio=decrease:force_divisible_by=2`,
+        `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${paper ? "0xf7edd9" : style === "retro" ? "0x473226" : "0x191714"}`,
         "setsar=1",
         "format=yuv420p",
       ];
+      if (style === "retro")
+        filters.push("hue=s=0.55", "colorbalance=rs=0.09:bs=-0.09");
+      if (style === "cinema")
+        filters.push("eq=contrast=1.06:saturation=0.9", "vignette=PI/6");
       for (const [i, text] of texts.entries()) {
         if (!text.trim()) continue;
         const file = `text-${i}.txt`;
-        await writeFile(path.join(cache, file), captionLines(text, portrait ? 21 : 38), "utf8");
+        await writeFile(
+          path.join(cache, file),
+          captionLines(text, portrait ? 21 : 38),
+          "utf8",
+        );
         const y = i === 0 ? "h-th-74" : "70";
         filters.push(
           `drawtext=fontfile=album.ttf:textfile=${file}:expansion=none:fontsize=46:` +
-            `fontcolor=white:box=1:boxcolor=black@0.56:boxborderw=12:x=(w-tw)/2:y=${y}`,
+            `fontcolor=${paper ? "0x39251b" : "white"}:box=1:boxcolor=${paper ? "0xfff8ed@0.92" : "black@0.56"}:boxborderw=12:x=(w-tw)/2:y=${y}`,
         );
       }
       filters.push("fade=t=in:s=0:n=4", `fade=t=out:s=${frames - 5}:n=4`);
@@ -186,7 +237,11 @@ export async function renderAlbum(orderId: string, manifest: AlbumManifest) {
     playlist.push(`file '${name}'`);
     total += seconds;
   }
-  await writeFile(path.join(cache, "clips.txt"), playlist.join("\n") + "\n", "utf8");
+  await writeFile(
+    path.join(cache, "clips.txt"),
+    playlist.join("\n") + "\n",
+    "utf8",
+  );
   const durationText = total.toFixed(3);
   await ffmpeg(cache, [
     "-f",

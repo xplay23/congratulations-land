@@ -1,13 +1,11 @@
+import { albumCopy } from "@/lib/photo-album/copy";
 import path from "node:path";
 import { getPayload } from "@engine/lib/payload";
 import { PIPELINE_ASSETS_DIR } from "@engine/collections/PipelineAssets";
 import type { Lang } from "@/lib/types";
 import { PHOTO_ALBUM_LIMITS, PHOTO_ALBUM_TARIFF } from "./pricing";
 
-const builtinMusic = [
-  { id: "gentle-piano", title: "Тихое фортепиано" },
-  { id: "evening-waltz", title: "Вечерний вальс" },
-];
+import { library } from "./library";
 
 const contentTypes: Record<string, string> = {
   ".mp3": "audio/mpeg",
@@ -33,8 +31,23 @@ async function readAlbumCatalog(lang: Lang) {
     }),
     payload.find({
       collection: "pipeline-assets",
-      where: { and: [{ assetKind: { equals: "bgm" } }, { albumMusicAllowed: { equals: true } }] },
-      select: { label: true, filename: true, albumMusicLicense: true },
+      where: {
+        and: [
+          { assetKind: { equals: "bgm" } },
+          { albumMusicAllowed: { equals: true } },
+        ],
+      },
+      select: {
+        label: true,
+        filename: true,
+        albumMusicLicense: true,
+        albumMood: true,
+        albumInstruments: true,
+        albumArtist: true,
+        albumStart: true,
+        albumSort: true,
+        durationSec: true,
+      },
       sort: "label",
       depth: 0,
       pagination: false,
@@ -42,13 +55,19 @@ async function readAlbumCatalog(lang: Lang) {
     }),
   ]);
   const service = services.docs[0];
+  const t = albumCopy(lang);
   const builtins =
     service?.albumBuiltinMusic === false
       ? []
-      : builtinMusic.map((track) => {
+      : library.map((track, index) => {
           const previewUrl = `/samples/photo-album/music/${track.id}.mp3`;
           return {
             ...track,
+            title: t(track.title),
+            mood: t(track.mood),
+            instruments: "",
+            start: 0,
+            sort: 10 + index * 10,
             previewUrl,
             filePath: path.join(process.cwd(), "public", previewUrl),
             mimeType: "audio/mpeg",
@@ -70,7 +89,23 @@ async function readAlbumCatalog(lang: Lang) {
     const mimeType = contentTypes[path.extname(filename).toLowerCase()];
     if (!mimeType) continue;
     const id = `asset-${asset.id}`;
+    const meta = asset as typeof asset & {
+      albumStart?: number;
+      albumSort?: number;
+      albumArtist?: string;
+      albumMood?: string;
+      albumInstruments?: string;
+      durationSec?: number;
+    };
+    const duration = meta.durationSec || 0;
     tracks.push({
+      mood: meta.albumMood?.trim() || t("Другие"),
+      artist: meta.albumArtist || "",
+      instruments: meta.albumInstruments || "",
+      start:
+        meta.albumStart && meta.albumStart < duration ? meta.albumStart : 0,
+      duration: Math.round(duration),
+      sort: meta.albumSort ?? 1000,
       id,
       title: asset.label,
       previewUrl: `/api/photo-album/music/${id}`,
@@ -78,7 +113,7 @@ async function readAlbumCatalog(lang: Lang) {
       mimeType,
     });
   }
-  return { service, tracks };
+  return { service, tracks: tracks.sort((a, b) => a.sort - b.sort) };
 }
 
 export async function getPhotoAlbumSettings(lang: Lang = "ru") {
@@ -94,7 +129,27 @@ export async function getPhotoAlbumSettings(lang: Lang = "ru") {
       typeof service?.albumPerPhotoPriceUah === "number"
         ? service.albumPerPhotoPriceUah
         : PHOTO_ALBUM_TARIFF.perPhotoPriceUah,
-    tracks: tracks.map(({ id, title, previewUrl }) => ({ id, title, previewUrl })),
+    tracks: tracks.map(
+      ({
+        id,
+        title,
+        previewUrl,
+        mood,
+        artist,
+        instruments,
+        start,
+        duration,
+      }) => ({
+        id,
+        title,
+        previewUrl,
+        mood,
+        artist,
+        instruments,
+        start,
+        duration,
+      }),
+    ),
   };
 }
 

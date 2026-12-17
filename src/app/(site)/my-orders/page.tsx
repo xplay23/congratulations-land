@@ -1,5 +1,6 @@
 "use client";
 
+import { albumCopy } from "@/lib/photo-album/copy";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -219,7 +220,7 @@ function MyOrdersInner() {
       });
     }
     if (counts.photo_album > 0) {
-      tabs.push({ key: "photo_album", label: "Фотоальбомы", count: counts.photo_album });
+      tabs.push({ key: "photo_album", label: albumCopy(lang)("Фотоальбомы"), count: counts.photo_album });
     }
     return tabs;
   }, [orders, isUk]);
@@ -481,7 +482,7 @@ function MyOrdersInner() {
           <div className="flex flex-wrap justify-center gap-3 pt-1">
             {albumPricing?.enabled && !albumPricing.comingSoon && (
               <Link href={l("/create/photo-album")} className="btn-secondary px-5 py-3 text-sm">
-                Создать фотоальбом
+                {albumCopy(lang)("Создать фотоальбом")}
               </Link>
             )}
             <Link href={l("/create/video")} className="btn-primary px-5 py-3 text-sm">
@@ -544,8 +545,8 @@ function MyOrdersInner() {
                         </span>
                       ) : (
                         <span className="rounded-full bg-[var(--color-paper-2)] px-2.5 py-0.5 font-semibold text-[var(--color-ink-2)]">
-                          {o.productType === "photo_album" && o.status === "draft" ? "Черновик"
-                            : o.productType === "photo_album" && o.status === "failed" ? "Заказ не завершён" : o.status}
+                          {o.productType === "photo_album" && o.status === "draft" ? albumCopy(lang)("Черновик")
+                            : o.productType === "photo_album" && o.status === "failed" ? albumCopy(lang)("Заказ не завершён") : o.status}
                         </span>
                       )}
 

@@ -57,7 +57,9 @@ export async function deliverPhotoTelegram(token: string, chatId: number) {
 export async function hasPendingPhotoTelegram() {
   const db = await tokenDb();
   const { rows } = await db.query<{ pending: boolean }>(
-    "SELECT EXISTS (SELECT 1 FROM app.photo_telegram_tokens WHERE expires_at > NOW()) AS pending",
+    `SELECT EXISTS (SELECT 1 FROM app.photo_telegram_tokens WHERE expires_at > NOW())
+      OR EXISTS (SELECT 1 FROM app.telegram_tokens t JOIN app.orders o ON o.id=t.order_id
+        WHERE o.product_type='photo_album' AND NOT t.used AND t.expires_at>NOW()) AS pending`,
   );
   return rows[0]?.pending ?? false;
 }
