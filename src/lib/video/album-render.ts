@@ -152,7 +152,7 @@ export async function renderAlbum(orderId: string, manifest: AlbumManifest) {
     const key = createHash("sha256")
       .update(
         JSON.stringify([
-          6,
+          7,
           style,
           width,
           height,
@@ -227,6 +227,11 @@ export async function renderAlbum(orderId: string, manifest: AlbumManifest) {
         "-bufsize",
         "4M",
         "-bf",
+        "0",
+        // Keep seek points on closed GOP boundaries, including after fades.
+        "-g",
+        String(fps * 2),
+        "-sc_threshold",
         "0",
         "-video_track_timescale",
         "24000",

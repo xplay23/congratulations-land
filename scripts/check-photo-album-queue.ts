@@ -1,12 +1,45 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { copyFile, mkdir, rm, stat } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { Client } from "pg";
 import { getDb } from "../src/lib/db";
 import { enqueueAlbumAssembly } from "../src/lib/video/album-queue";
 import { processNextVideoJob } from "../src/lib/video/worker";
+
+// Our AVC MP4s use four-byte NAL lengths. A sync flag alone can be misleading
+// after concatenation: Chrome needs an IDR slice to start decoding here.
+async function checkSeekPoints(file: string, maxFrames: number) {
+  const bytes = await readFile(file);
+  const { packets } = JSON.parse(execFileSync("ffprobe", [
+    // Read the container's actual sync flags without reclassifying I-frames.
+    "-v", "error", "-fflags", "+noparse+nofillin", "-select_streams", "v:0", "-show_entries",
+    "packet=pos,size,flags", "-of", "json", file,
+  ], { encoding: "utf8" })) as { packets: { pos: string; size: string; flags: string }[] };
+  assert.ok(packets.length && packets[0].flags.includes("K"));
+  let last = 0;
+  for (const [index, packet] of packets.entries()) {
+    assert.ok(index - last <= maxFrames, `Long seek interval in ${file}`);
+    if (!packet.flags.includes("K")) continue;
+    let offset = Number(packet.pos);
+    const end = offset + Number(packet.size);
+    let idr = false;
+    while (offset < end) {
+      const size = bytes.readUInt32BE(offset);
+      assert.ok(size && offset + 4 + size <= end);
+      if ((bytes[offset + 4] & 31) === 5) idr = true;
+      offset += 4 + size;
+    }
+    assert.ok(idr, `Invalid sync sample at frame ${index} in ${file}`);
+    last = index;
+  }
+}
+
+for (const demo of ["archive", "mom", "uk/mom"]) {
+  await checkSeekPoints(`public/samples/photo-album/${demo}.mp4`, 96);
+}
 
 // Run with: node --env-file=.env.local --import tsx scripts/check-photo-album-queue.ts
 // Use a throwaway database. Never consume real video jobs or contact paid services.
@@ -70,7 +103,7 @@ try {
       (await db.query("SELECT progress_step FROM app.orders WHERE id=$1", [albumId])).rows[0].progress_step,
       "album_assembled",
     );
-    assert.ok((await stat(manifest.output)).size > 0);
+    await checkSeekPoints(manifest.output, 48);
     assert.equal(await processNextVideoJob(), true);
     assert.equal(await processNextVideoJob(), false);
     console.log(
