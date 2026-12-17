@@ -102,6 +102,10 @@ export async function getAssistantCatalog(lang: Lang) {
         variants: available ? variations.filter((v) => v.enabled && v.serviceSlug === service.slug).map((v) => ({
           slug: v.variationSlug, title: v.title, description: v.description,
           priceUah: v.priceOverrideUah ?? basePrice,
+          ...(v.variationSlug === "santa-letter" ? {
+            page: localizeHref("/santa", lang),
+            orderPage: localizeHref("/create/video?variation=santa-letter", lang),
+          } : {}),
         })) : undefined,
       };
     }),
@@ -128,6 +132,11 @@ export async function getAssistantPageContext(lang: Lang, input: {
   const path = stripLocalePrefix(input.path).replace(/\/$/, "") || "/";
   if (path === "/create/storybook") {
     return { path, step: input.step, instructions: storySteps[(input.step ?? 1) - 1], pages: input.pages };
+  }
+  if (path === "/santa") {
+    const offer = (await getCmsServiceVariations(lang, "svyatyj-mykolaj")).find(v => v.variationSlug === "santa-letter");
+    return { path, title: offer?.title, variation: offer?.variationSlug, orderUrl: offer ? localizeHref("/create/video?variation=santa-letter", lang) : undefined,
+      instructions: "Santa reads the child's letter, shows their photo and praises achievements. The sender is the child's name in the genitive case. Mischief is optional. No age required." };
   }
   if (path === "/create/video") {
     const service = input.service ?? "svyatyj-mykolaj";

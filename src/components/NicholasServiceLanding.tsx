@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoVideo } from "@/components/DemoVideo";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -38,7 +39,7 @@ import {
   IconVideoGift,
   IconVoiceName,
 } from "@/components/TactileIcons";
-import { DEMO_VIDEOS } from "@/lib/site-content";
+import { DEMO_VIDEOS, type DemoVideoItem } from "@/lib/site-content";
 import type {
   CmsBlogPostItem,
   CmsServiceItem,
@@ -74,8 +75,8 @@ function groupServiceSections(sections: CmsServiceSection[]): SectionCluster[] {
   return clusters;
 }
 
-function renderNicholasHeading(h1: string): ReactNode {
-  const match = h1.match(/(Святого\s+(?:Николая|Миколая))/i);
+function renderVideoHeading(h1: string): ReactNode {
+  const match = h1.match(/(Святого\s+(?:Николая|Миколая)|Сант[ыи])/i);
   if (!match || match.index === undefined) {
     return h1;
   }
@@ -114,15 +115,32 @@ function getStepTitle(index: number, isUk: boolean): string {
   return titles[index] ?? (isUk ? `Крок ${index + 1}` : `Шаг ${index + 1}`);
 }
 
-export function NicholasServiceLanding({
+type LandingDemo = Pick<DemoVideoItem, "id" | "lang" | "recipientName" | "age" | "achievement" | "duration" | "videoUrl" | "posterUrl">;
+
+export interface VideoPresentation {
+  background: string;
+  poster: string;
+  priceOverride: number | null;
+  eyebrow: string;
+  duration: string;
+  demos: LandingDemo[];
+  moments: { time: string; title: string; desc: string }[];
+  audienceTitle: string;
+  tips: string[];
+  closingTitle: string;
+}
+
+export function VideoServiceLanding({
   item,
+  presentation,
   allServices = [],
   variations = [],
   showcases,
   relatedItems = [],
   articles = [],
 }: {
-  item: CmsServiceItem;
+  item: Pick<CmsServiceItem, "label" | "h1" | "intro" | "features" | "sections" | "extraBlocks" | "status" | "ctaOrderUrl">;
+  presentation?: VideoPresentation;
   allServices?: CmsServiceItem[];
   variations?: CmsServiceVariationItem[];
   showcases?: CmsShowcasesBundle;
@@ -133,8 +151,8 @@ export function NicholasServiceLanding({
   const { pricing, getVideoPrice } = usePricing();
   const isUk = lang === "uk";
 
-  const videos =
-    showcases?.videos && showcases.videos.length > 0 ? showcases.videos : DEMO_VIDEOS;
+  const videos = presentation?.demos ??
+    (showcases?.videos?.length ? showcases.videos : DEMO_VIDEOS);
   const [videoLang, setVideoLang] = useState<Lang>(lang);
 
   useEffect(() => {
@@ -149,7 +167,7 @@ export function NicholasServiceLanding({
       item.status === "active" &&
       (svcConfig ? svcConfig.enabled && !svcConfig.comingSoon : true)
   );
-  const videoPrice = getVideoPrice();
+  const videoPrice = presentation?.priceOverride ?? getVideoPrice();
   const orderHref = item.ctaOrderUrl || "/create/video";
 
   const sectionClusters = groupServiceSections(item.sections);
@@ -163,27 +181,30 @@ export function NicholasServiceLanding({
         <Breadcrumbs items={[{ label: item.label }]} />
 
         <div className="relative mt-2 flex min-h-[520px] flex-col justify-between overflow-hidden rounded-[32px] border border-[var(--color-sky-border)] bg-[#1f1814] p-6 shadow-[var(--shadow-card-hover)] sm:min-h-[560px] sm:p-10 lg:min-h-[590px] lg:p-12">
-          {/* Full-hero ambient looping St. Nicholas video */}
-          <video
-            src="/samples/nicholas_hero_bg.mp4"
-            poster="/samples/nicholas_hero_poster.jpg"
+          {/* Ambient video */}
+          <DemoVideo
+            src={presentation?.background ?? "/samples/nicholas_hero_bg.mp4"}
+            poster={presentation?.poster ?? "/samples/nicholas_hero_poster.jpg"}
             autoPlay
             muted
             loop
             playsInline
-            preload="auto"
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right lg:object-center"
+            className={presentation
+              ? "pointer-events-none absolute inset-0 h-[320px] w-full object-cover object-[85%_center] [mask-image:linear-gradient(black_60%,transparent)] sm:h-[440px] lg:h-full lg:object-center lg:[mask-image:none]"
+              : "pointer-events-none absolute inset-0 h-full w-full object-cover object-right lg:object-center"}
           />
 
-          {/* Warm art-directed espresso veil: crisp text on left, bright unobstructed Nicholas on right */}
+          {/* Warm art-directed espresso veil: crisp text on left, bright subject on right */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1c1511]/92 via-[#1c1511]/62 to-[#1c1511]/20 lg:bg-gradient-to-r lg:from-[#1c1511]/92 lg:via-[#1c1511]/62 lg:via-[48%] lg:to-transparent"
           />
 
           {/* Top bar: editorial index eyebrow + paper PriceTicket */}
-          <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
+          <div className={presentation
+            ? "relative z-10 flex flex-col items-start gap-3 pt-32 sm:gap-4 sm:pt-52 lg:pt-0"
+            : "relative z-10 flex flex-wrap items-start justify-between gap-4"}>
             <div className="text-[12px] font-bold uppercase leading-relaxed tracking-[0.07em] sm:text-[13px]">
               <span className="font-mono tabular-nums text-[#F2B94B]">01</span>
               <span
@@ -191,9 +212,9 @@ export function NicholasServiceLanding({
                 className="mx-2 inline-block h-[1.5px] w-3.5 -translate-y-[1px] rounded-full bg-[#FAF6EE]/45 align-middle"
               />
               <span className="text-[#FAF6EE]/92">
-                {isUk
+                {presentation?.eyebrow ?? (isUk
                   ? "Персональне відео від Святого Миколая"
-                  : "Персональное видео от Святого Николая"}
+                  : "Персональное видео от Святого Николая")}
               </span>
             </div>
 
@@ -215,9 +236,9 @@ export function NicholasServiceLanding({
           </div>
 
           {/* Bottom-left editorial copy + spec chips + icon CTAs */}
-          <div className="relative z-10 mt-12 max-w-xl space-y-5 sm:mt-16 lg:max-w-[34rem]">
-            <h1 className="font-display text-3xl font-extrabold leading-[1.08] text-[#FFFDF9] sm:text-5xl lg:text-[2.85rem]">
-              {renderNicholasHeading(item.h1)}
+          <div className={`relative z-10 max-w-xl lg:max-w-[34rem] ${presentation ? "mt-5 space-y-3 sm:mt-6 sm:space-y-5" : "mt-12 space-y-5 sm:mt-16"}`}>
+            <h1 className={`font-display text-3xl font-extrabold leading-[1.08] text-[#FFFDF9] sm:text-5xl lg:text-[2.85rem] ${presentation ? "text-balance" : ""}`}>
+              {renderVideoHeading(item.h1)}
             </h1>
 
             <p className="max-w-[52ch] text-sm leading-relaxed text-[#F5EFE6] sm:text-base lg:text-[1.0625rem]">
@@ -225,10 +246,10 @@ export function NicholasServiceLanding({
             </p>
 
             {/* Translucent warm spec chips */}
-            <div className="flex flex-wrap gap-2 text-xs font-semibold text-[#FAF6EE]">
+            <div className={`flex flex-wrap gap-2 text-xs font-semibold text-[#FAF6EE] ${presentation ? "max-sm:[&>span:last-child]:hidden" : ""}`}>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FFFDF9]/20 bg-[#1c1511]/45 px-3.5 py-1.5 backdrop-blur-xs">
                 <Clock className="h-3.5 w-3.5 text-[#F2B94B]" aria-hidden="true" />
-                {isUk ? "Тривалість ~49 сек · HD 720p" : "Длительность ~49 сек · HD 720p"}
+                {presentation ? `${presentation.duration} · HD 720p` : (isUk ? "Тривалість ~49 сек · HD 720p" : "Длительность ~49 сек · HD 720p")}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FFFDF9]/20 bg-[#1c1511]/45 px-3.5 py-1.5 backdrop-blur-xs">
                 <Globe className="h-3.5 w-3.5 text-[#F2B94B]" aria-hidden="true" />
@@ -302,13 +323,11 @@ export function NicholasServiceLanding({
               {isUk ? "Варіації сюжету" : "Вариации сюжета"}
             </div>
             <h2 className="font-display text-3xl font-extrabold text-[var(--color-ink)] sm:text-4xl">
-              {isUk
-                ? "Оберіть атмосферу та локацію ролика"
-                : "Выберите атмосферу и локацию ролика"}
+              {isUk ? "Сюжет відео" : "Сюжет видео"}
             </h2>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2">
             {variations.map((v) => {
               const vPrice = v.priceOverrideUah ?? videoPrice;
               return (
@@ -340,7 +359,7 @@ export function NicholasServiceLanding({
                     </div>
                     <div className="space-y-1.5">
                       <h3 className="font-display text-lg font-extrabold text-[var(--color-ink)]">
-                        {v.title}
+                        {v.variationSlug === "santa-letter" ? <Link href={l("/santa")} className="hover:underline">{v.title}</Link> : v.title}
                       </h3>
                       {v.description && (
                         <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">
@@ -423,13 +442,12 @@ export function NicholasServiceLanding({
           <div className="min-w-0 space-y-4">
             <div className="overflow-hidden rounded-[28px] bg-[#1a1410] shadow-[var(--shadow-card-hover)]">
               <div className="relative aspect-video w-full">
-                <video
+                <DemoVideo
                   key={activeVideo.videoUrl}
                   src={activeVideo.videoUrl}
                   poster={activeVideo.posterUrl}
                   controls
                   playsInline
-                  preload="metadata"
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -443,7 +461,7 @@ export function NicholasServiceLanding({
                   <strong className="font-semibold text-[var(--color-ink)]">
                     {activeVideo.recipientName}
                   </strong>
-                  , {activeVideo.age} — «{activeVideo.achievement}»
+                  {activeVideo.age && `, ${activeVideo.age}`} — «{activeVideo.achievement}»
                 </span>
               </div>
               <span className="font-mono text-xs font-semibold text-[var(--color-sky-ink)]">
@@ -455,10 +473,9 @@ export function NicholasServiceLanding({
           {/* Right: Tactile inside-the-video timeline + CTA */}
           <div className="space-y-6">
             <ol className="divide-y divide-[var(--color-sky-border)] border-y border-[var(--color-sky-border)]">
-              {[
+              {(presentation?.moments ?? [
                 {
                   time: "0:05",
-                  icon: <IconVoiceName className="h-11 w-11 shrink-0" />,
                   title: isUk
                     ? "Лагідне звернення по імені"
                     : "Ласковое обращение по имени",
@@ -468,7 +485,6 @@ export function NicholasServiceLanding({
                 },
                 {
                   time: "0:18",
-                  icon: <IconBookPhoto className="h-11 w-11 shrink-0" />,
                   title: isUk
                     ? "Фото на сторінці Книги добрих справ"
                     : "Фото на странице Книги добрых дел",
@@ -478,7 +494,6 @@ export function NicholasServiceLanding({
                 },
                 {
                   time: "0:39",
-                  icon: <IconGiftPreview className="h-11 w-11 shrink-0" />,
                   title: isUk
                     ? "Чарівна коробка й теплі побажання"
                     : "Волшебная коробка и добрые пожелания",
@@ -486,9 +501,11 @@ export function NicholasServiceLanding({
                     ? "У фіналі показує подарунок — зручний момент, щоб одразу вручити свій сюрприз."
                     : "В финале показывает подарок — идеальный момент, чтобы вручить свой сюрприз.",
                 },
-              ].map((moment) => (
+              ]).map((moment, index) => (
                 <li key={moment.time} className="flex items-start gap-3.5 py-4">
-                  {moment.icon}
+                  {index === 0 ? <IconVoiceName className="h-11 w-11 shrink-0" /> :
+                    index === 1 ? <IconBookPhoto className="h-11 w-11 shrink-0" /> :
+                    <IconGiftPreview className="h-11 w-11 shrink-0" />}
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-display rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-sky-ink)]">
@@ -694,9 +711,9 @@ export function NicholasServiceLanding({
             noteClass: "text-[var(--color-butter-ink)]",
             icon: <IconForKids className="h-12 w-12 shrink-0" />,
             tipIcon: <Gift className="h-4 w-4 shrink-0" aria-hidden="true" />,
-            tip: isUk
+            tip: presentation?.tips[0] ?? (isUk
               ? "Ідея: підготуйте невеликий подарунок поруч, щоб вручити його одразу після фінальної сцени з коробкою."
-              : "Идея: приготовьте небольшой подарок рядом, чтобы вручить его сразу после финальной сцены с коробкой.",
+              : "Идея: приготовьте небольшой подарок рядом, чтобы вручить его сразу после финальной сцены с коробкой."),
           },
           {
             cardClass: "card-pattern-sage border-[var(--color-sage-border)]",
@@ -704,9 +721,9 @@ export function NicholasServiceLanding({
             noteClass: "text-[var(--color-sage-ink)]",
             icon: <IconForAdults className="h-12 w-12 shrink-0" />,
             tipIcon: <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />,
-            tip: isUk
+            tip: presentation?.tips[1] ?? (isUk
               ? "У формі є опція «Не озвучувати вік» і поле для власного тексту похвали до 90 символів."
-              : "В форме есть опция «Не озвучивать возраст» и поле для своего текста похвалы до 90 символов.",
+              : "В форме есть опция «Не озвучивать возраст» и поле для своего текста похвалы до 90 символов."),
           },
         ];
 
@@ -719,9 +736,9 @@ export function NicholasServiceLanding({
                 accentClass="text-[var(--color-sky-ink)]"
               />
               <h2 className="font-display text-3xl font-extrabold leading-[1.15] text-[var(--color-ink)] sm:text-4xl lg:whitespace-nowrap">
-                {isUk
+                {presentation?.audienceTitle ?? (isUk
                   ? "Тепле привітання і для дітей, і для дорослих"
-                  : "Тёплое поздравление и для детей, и для взрослых"}
+                  : "Тёплое поздравление и для детей, и для взрослых")}
               </h2>
             </div>
 
@@ -816,9 +833,9 @@ export function NicholasServiceLanding({
         <section className="cta-banner-pattern relative overflow-hidden rounded-[32px] border border-[var(--color-butter-border)] px-6 py-10 text-center shadow-[var(--shadow-card)] sm:px-12 sm:py-14">
           <div className="mx-auto max-w-2xl space-y-5">
             <h2 className="font-display text-3xl font-extrabold text-[var(--color-ink)] sm:text-4xl">
-              {isUk
+              {presentation?.closingTitle ?? (isUk
                 ? "Готові створити особисте відео від Святого Миколая?"
-                : "Готовы создать личное видео от Святого Николая?"}
+                : "Готовы создать личное видео от Святого Николая?")}
             </h2>
             <p className="text-base leading-relaxed text-[var(--color-ink-2)]">
               {isUk

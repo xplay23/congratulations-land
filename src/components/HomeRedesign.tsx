@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoVideo } from "@/components/DemoVideo";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -251,7 +252,7 @@ export function HomeRedesign({
   storybookStyles?: StorybookPublicStyle[];
 }) {
   const { lang, l } = useLanguage();
-  const { pricing, getVideoPrice, getStorybookPrice } = usePricing();
+  const { pricing, santa, getVideoPrice, getStorybookPrice } = usePricing();
   const isUk = lang === "uk";
 
   // Extract editable sections from Payload HomeTemplate (Variant A hybrid — zero DB migrations)
@@ -326,6 +327,7 @@ export function HomeRedesign({
 
   const blogLimit = blogBlock?.limit && blogBlock.limit > 0 ? blogBlock.limit : 3;
 
+  const videoCardClass = "card-pattern-sky group flex min-w-0 flex-col justify-between overflow-hidden rounded-[28px] border border-[var(--color-sky-border)] p-5 transition duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]";
   const videoEnabled = pricing.services.video?.enabled ?? true;
   const storybookEnabled = pricing.services.storybook?.enabled ?? true;
   const photoEnabled = pricing.services.photo_animation?.enabled ?? true;
@@ -409,11 +411,11 @@ export function HomeRedesign({
           )}
         </div>
 
-        <div id="gifts" className={`mt-11 scroll-mt-24 grid grid-cols-1 gap-5 ${pricing.services.photo_album.enabled ? "sm:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"}`}>
+        <div id="gifts" className="mt-11 grid scroll-mt-24 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {videoEnabled && (
             <Link
               href={l("/svyatyj-mykolaj")}
-              className="card-pattern-sky group flex min-w-0 flex-col justify-between overflow-hidden rounded-[28px] border border-[var(--color-sky-border)] p-5 transition duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]"
+              className={videoCardClass}
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -449,6 +451,26 @@ export function HomeRedesign({
               <div className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-sky-ink)]">
                 <span>{isUk ? "Детальніше про відео" : "Подробнее о видео"}</span>
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+              </div>
+            </Link>
+          )}
+
+          {santa && (
+            <Link href={l("/santa")} className={videoCardClass}>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <IconGiftPreview className="h-12 w-12" />
+                  <span className="rounded-full bg-[var(--color-surface)] px-3.5 py-1 text-sm font-bold text-[var(--color-sky-ink)] shadow-xs">{santa.price} ₴</span>
+                </div>
+                <img src={santa.posterUrl} alt="" className="aspect-[16/10] w-full rounded-2xl object-cover" />
+                <div className="space-y-1.5">
+                  <h2 className="font-display text-xl font-extrabold">{isUk ? "Відео від Санты" : "Видео от Санты"}</h2>
+                  <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">«{santa.description}»</p>
+                </div>
+              </div>
+              <div className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-sky-ink)]">
+                <span>{isUk ? "Детальніше про відео" : "Подробнее о видео"}</span>
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </div>
             </Link>
           )}
@@ -523,14 +545,14 @@ export function HomeRedesign({
                 </div>
                 {heroPhoto && (
                   <div className="relative overflow-hidden rounded-2xl bg-[var(--color-surface)]">
-                    <video
+                    <DemoVideo
                       src={heroPhoto.videoUrl}
                       poster={heroPhoto.posterUrl || undefined}
+                      deferUntilVisible
                       autoPlay
                       muted
                       loop
                       playsInline
-                      preload="metadata"
                       aria-label={isUk ? "Приклад оживленого сімейного фото" : "Пример ожившего семейного фото"}
                       className="aspect-[16/10] w-full object-cover object-center transition duration-300 group-hover:scale-[1.03]"
                     />
@@ -676,13 +698,12 @@ export function HomeRedesign({
             <div className="min-w-0 space-y-3.5">
               <div className="overflow-hidden rounded-[28px] bg-[#1a1410] shadow-[var(--shadow-card-hover)]">
                 <div className="relative aspect-video w-full">
-                  <video
+                  <DemoVideo
                     key={activeVideo.videoUrl}
                     src={activeVideo.videoUrl}
                     poster={activeVideo.posterUrl}
                     controls
                     playsInline
-                    preload="metadata"
                     className="h-full w-full object-cover"
                   />
                 </div>

@@ -1,3 +1,4 @@
+import { DemoVideo } from "@/components/DemoVideo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -76,14 +77,15 @@ export default async function PhotoAlbumLanding() {
           <div className="grid gap-6 md:grid-cols-2">
             {demos.map((demo) => (
               <figure key={demo.id}>
-                <video
-                  controls
-                  playsInline
-                  preload="metadata"
-                  poster={demo.posterUrl || undefined}
-                  src={demo.videoUrl}
-                  className="aspect-video w-full rounded-3xl bg-black object-contain"
-                />
+                <div className="aspect-video w-full">
+                  <DemoVideo
+                    controls
+                    playsInline
+                    poster={demo.posterUrl || undefined}
+                    src={demo.videoUrl}
+                    className="h-full w-full rounded-3xl bg-black object-contain"
+                  />
+                </div>
                 <figcaption className="mt-2 font-semibold">{demo.title}</figcaption>
               </figure>
             ))}

@@ -4,7 +4,8 @@ import path from "node:path";
 import fs from "node:fs";
 import { getCmsServiceVariations } from "@/lib/cms-content";
 import { getPublicVideoTemplateConfig } from "@/lib/video/public-template";
-import { validateDynamicVideoSubmission } from "@/lib/video/form-config";
+import { santaCopy } from "@/lib/video/santa-copy";
+import { normalizeLetterSender, validateDynamicVideoSubmission } from "@/lib/video/form-config";
 import {
   buildTemplateVars,
   interpolateVideoText,
@@ -70,7 +71,18 @@ async function main() {
         parentalConsent: true,
       }).ok;
     const { sample, lines } = scripts[lang];
+    assert.equal(santaCopy[lang].elf, lines["03"]);
+    assert.equal(santaCopy[lang].greeting, lines["06"]);
+    assert.equal(santaCopy[lang].gift, lines["12"]);
+    assert.equal(normalizeLetterSender("от Андрюши"), "Андрюши");
     assert(validate(sample));
+    const withoutMischief: Record<string, string> = { ...sample };
+    delete withoutMischief.mischief;
+    assert(validate(withoutMischief));
+    assert.equal(
+      interpolateVideoText(lines["11"], buildTemplateVars({ lang, fields: withoutMischief })),
+      interpolateVideoText(lines["11"], buildTemplateVars({ lang, fields: { ...sample, mischief: "" } })),
+    );
     assert(!validate({ ...sample, sender: "" }));
     assert(!validate({ ...sample, achievement: "x".repeat(211) }));
     for (const gender of ["boy", "girl"]) {

@@ -1,4 +1,4 @@
-﻿import { execFileSync } from "node:child_process";
+﻿import { encodeDemo } from "./encode-demo";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -315,24 +315,7 @@ async function main() {
         outPath: master,
       }),
     );
-    execFileSync("ffmpeg", [
-      "-v",
-      "error",
-      "-y",
-      "-i",
-      master,
-      "-c:v",
-      "libx264",
-      "-preset",
-      "fast",
-      "-crf",
-      "21",
-      "-c:a",
-      "copy",
-      "-movflags",
-      "+faststart",
-      path.resolve("public/samples/demo_santa_" + lang + ".mp4"),
-    ]);
+    encodeDemo(master, path.resolve("public/samples/demo_santa_" + lang + ".mp4"));
   }
 }
 main()

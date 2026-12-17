@@ -1325,7 +1325,8 @@ export async function getCmsServiceVariations(
           id: String(doc.id),
           variationSlug: asString(doc.variationSlug),
           serviceSlug: relSlug(doc.service) || "svyatyj-mykolaj",
-          enabled: doc.enabled !== false,
+          enabled: doc.enabled !== false && (doc.variationSlug !== "santa-letter" ||
+            (vtSlug === "santa-letter" && (doc.videoTemplate as { enabled?: boolean }).enabled !== false)),
           isDefault: Boolean(doc.isDefault),
           sortOrder: Number(doc.sortOrder ?? 10),
           priceOverrideUah:
@@ -1376,6 +1377,14 @@ export async function getCmsServiceVariations(
       return [];
     }
   });
+}
+
+export async function getSantaOffer(locale: Lang) {
+  const variants = await getCmsServiceVariations(locale, "svyatyj-mykolaj");
+  const santa = variants.find(v => v.variationSlug === "santa-letter");
+  if (!santa) return null;
+  const { title, description, posterUrl, demoVideoUrl, priceOverrideUah } = santa;
+  return { title, description, posterUrl, demoVideoUrl, priceOverrideUah };
 }
 
 export async function getCmsVariationBySlug(

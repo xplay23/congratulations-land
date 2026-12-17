@@ -1,7 +1,8 @@
 "use client";
 
+import { DemoVideo } from "@/components/DemoVideo";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Check } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
 import { usePricing } from "@/components/PricingContext";
@@ -138,39 +139,24 @@ export default function CreateVideoPage() {
   const videoEnabled = pricing.services.video?.enabled ?? true;
 
   const [variations, setVariations] = useState<VideoVariationOption[]>([]);
-  const [selectedVariationSlug, setSelectedVariationSlug] = useState<string>("");
-  const [serviceSlug, setServiceSlug] = useState<string>("svyatyj-mykolaj");
+  const params = useSearchParams();
+  const requested = params.get("variation") || "";
+  const rawService = params.get("service") || "";
+  const serviceSlug = /^[\w-]{1,80}$/.test(rawService) ? rawService : "svyatyj-mykolaj";
+  const [loadedFor, setLoadedFor] = useState("");
   const [serviceBasePriceUah, setServiceBasePriceUah] = useState<number | null>(null);
-  const [videoLang, setVideoLang] = useState<Lang>(lang);
+  const videoLang = lang;
+  const configKey = videoLang + ":" + serviceSlug;
 
-  useEffect(() => {
-    setVideoLang(lang);
-  }, [lang]);
-
-  useEffect(() => {
-    const rawService = new URLSearchParams(window.location.search).get("service") ?? "";
-    const service = /^[\w-]{1,80}$/.test(rawService) ? rawService : undefined;
-    if (service) setServiceSlug(service);
-    setAssistantContext({
-      path: "/create/video",
-      variation: selectedVariationSlug || undefined,
-      service,
-    });
-    return () => setAssistantContext(null);
-  }, [selectedVariationSlug, setAssistantContext]);
+  function selectVariation(slug: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("variation", slug);
+    window.history.replaceState(null, "", url);
+  }
 
   useEffect(() => {
     let active = true;
-    const urlVariation =
-      typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("variation") || ""
-        : "";
-    const urlService =
-      typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("service") || ""
-        : "";
-    const qs = new URLSearchParams({ lang: videoLang });
-    if (urlService) qs.set("service", urlService);
+    const qs = new URLSearchParams({ lang: videoLang, service: serviceSlug });
     fetch(`/api/config/video-variations?${qs.toString()}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { variations: [] }))
       .then(
@@ -186,30 +172,29 @@ export default function CreateVideoPage() {
               : null
           );
           const list = Array.isArray(data.variations) ? data.variations : [];
-          setVariations(list);
-          if (list.length > 0) {
-            const matched =
-              (urlVariation &&
-                list.find((v) => v.variationSlug === urlVariation)) ||
-              list.find((v) => v.isDefault) ||
-              list[0];
-            setSelectedVariationSlug((prev) =>
-              prev && list.some((v) => v.variationSlug === prev)
-                ? prev
-                : matched.variationSlug
-            );
-          }
+          setVariations(list.filter(v => v.variationSlug !== "santa-letter" ||
+            (v.template?.slug === "santa-letter" && v.template.formFields.length > 0)));
+          setLoadedFor(configKey);
         }
       )
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [videoLang]);
+      .catch(() => {
+        if (active) {
+          setVariations([]);
+          setLoadedFor(configKey);
+        }
+      });
+    return () => { active = false; };
+  }, [videoLang, serviceSlug, configKey]);
 
-  const selectedVariation = variations.find(
-    (v) => v.variationSlug === selectedVariationSlug
-  );
+  const selectedVariation = requested
+    ? variations.find(v => v.variationSlug === requested)
+    : variations.find(v => v.isDefault) ?? variations[0];
+  const selectedVariationSlug = selectedVariation?.variationSlug;
+  useEffect(() => {
+    setAssistantContext({ path: "/create/video", variation: selectedVariationSlug, service: serviceSlug });
+    return () => setAssistantContext(null);
+  }, [selectedVariationSlug, serviceSlug, setAssistantContext]);
+
   const effectiveBasePrice = serviceBasePriceUah ?? baseVideoPrice;
   const videoPrice =
     selectedVariation?.priceOverrideUah && selectedVariation.priceOverrideUah > 0
@@ -226,7 +211,9 @@ export default function CreateVideoPage() {
       ? selectedVariation.template
       : fallbackTemplate;
 
-  if (!videoEnabled) {
+  if (!loadedFor) return <div role="status" className="mx-auto my-16 h-12 w-12 animate-spin rounded-full border-4 border-[var(--color-rule)] border-t-[var(--color-accent)]" />;
+
+  if (!videoEnabled || (requested && !selectedVariation)) {
     return (
       <div className="mx-auto max-w-xl py-16">
         <div className="space-y-4 rounded-[28px] border border-[var(--color-rule)] bg-[var(--color-surface)] p-8 text-center shadow-[var(--shadow-card)]">
@@ -263,7 +250,7 @@ export default function CreateVideoPage() {
           <div className="text-center text-xs font-bold uppercase tracking-[0.07em] text-[var(--color-muted)]">
             {isUk ? "Сюжет відео" : "Сюжет видео"}
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {variations.map((v) => {
               const active = v.variationSlug === selectedVariationSlug;
               const vPrice = v.priceOverrideUah ?? effectiveBasePrice;
@@ -271,7 +258,9 @@ export default function CreateVideoPage() {
                 <button
                   key={v.variationSlug}
                   type="button"
-                  onClick={() => setSelectedVariationSlug(v.variationSlug)}
+                  aria-pressed={active}
+                  aria-label={v.title}
+                  onClick={() => selectVariation(v.variationSlug)}
                   className={`relative flex items-center gap-3 rounded-[16px] border p-2.5 text-left transition ${
                     active
                       ? "border-[var(--color-sky-ink)] bg-[var(--color-sky-bg)] ring-1 ring-[var(--color-sky-ink)]/15"
@@ -281,11 +270,12 @@ export default function CreateVideoPage() {
                   <img
                     src={v.posterUrl}
                     alt={v.title}
-                    className="h-12 w-18 shrink-0 rounded-xl object-cover"
+                    className="h-12 w-12 shrink-0 rounded-xl object-cover sm:w-18"
                   />
-                  <div className="min-w-0 pr-5">
-                    <div className="truncate text-xs font-bold text-[var(--color-ink)]">
-                      {v.title}
+                  <div className="min-w-0 break-words pr-2">
+                    <div className="text-xs font-bold text-[var(--color-ink)]">
+                      {v.variationSlug === "santa-letter" ? "Санта" :
+                        v.variationSlug === "st-nicholas-room" ? fallbackTemplate.title : v.title}
                     </div>
                     <div className="text-xs font-extrabold text-[var(--color-sky-ink)]">
                       {vPrice} ₴
@@ -306,25 +296,26 @@ export default function CreateVideoPage() {
       {selectedVariation?.demoVideoUrl && variations.length > 1 && (
         <details className="mx-auto max-w-[560px]">
           <summary className="cursor-pointer text-sm font-semibold text-[var(--color-sky-ink)]">
-            {selectedVariation.title} ? ? {selectedVariation.shortBadge}
+            {isUk ? "Дивитись приклад" : "Смотреть пример"} · {selectedVariation.shortBadge}
           </summary>
-          <video className="mt-3 aspect-video w-full rounded-2xl" key={selectedVariation.demoVideoUrl}
-            controls playsInline preload="none" poster={selectedVariation.posterUrl}
+          <DemoVideo className="mt-3 aspect-video w-full rounded-2xl" key={selectedVariation.demoVideoUrl}
+            controls playsInline poster={selectedVariation.posterUrl}
             src={selectedVariation.demoVideoUrl} />
         </details>
       )}
-      <DynamicVideoForm
-        key={activeTemplate.slug}
-        template={activeTemplate}
-        variationSlug={selectedVariation?.variationSlug || undefined}
-        videoPrice={videoPrice}
-        videoLang={videoLang}
-        backHref={l(`/${serviceSlug}`)}
-        onLangSwitch={(next) => {
-          setVideoLang(next);
-          setLang(next, { replaceUrlOnly: true });
-        }}
-      />
+      <fieldset disabled={loadedFor !== configKey} className="min-w-0">
+        <DynamicVideoForm
+          key={activeTemplate.slug}
+          template={activeTemplate}
+          variationSlug={selectedVariation?.variationSlug || undefined}
+          videoPrice={videoPrice}
+          videoLang={videoLang}
+          backHref={l(selectedVariationSlug === "santa-letter" ? "/santa" : `/${serviceSlug}`)}
+          onLangSwitch={(next) => {
+            setLang(next, { replaceUrlOnly: true });
+          }}
+        />
+      </fieldset>
     </div>
   );
 }

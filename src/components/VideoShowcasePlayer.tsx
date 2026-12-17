@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoVideo } from "@/components/DemoVideo";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, PlayCircle, User, Volume2 } from "lucide-react";
@@ -64,13 +65,12 @@ export function VideoShowcasePlayer({
 
         <div className="overflow-hidden rounded-2xl border border-[var(--color-rule)] bg-[var(--color-ink)]">
           <div className="relative aspect-video w-full">
-            <video
+            <DemoVideo
               key={active.videoUrl}
               src={active.videoUrl}
               poster={active.posterUrl}
               controls
               playsInline
-              preload="metadata"
               className="h-full w-full object-cover"
             />
           </div>
@@ -128,13 +128,12 @@ export function VideoShowcasePlayer({
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.5fr_1fr] lg:items-center">
         <div className="overflow-hidden rounded-2xl border border-[var(--color-rule)] bg-[var(--color-ink)] shadow-md">
           <div className="relative aspect-video w-full">
-            <video
+            <DemoVideo
               key={active.videoUrl}
               src={active.videoUrl}
               poster={active.posterUrl}
               controls
               playsInline
-              preload="metadata"
               className="h-full w-full object-cover"
             />
           </div>

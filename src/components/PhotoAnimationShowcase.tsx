@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoVideo } from "@/components/DemoVideo";
 import { useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, ExternalLink, Info, Play } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
@@ -105,17 +106,17 @@ export function PhotoAnimationShowcase({
           )}
 
           <figure className="relative overflow-hidden rounded-[24px] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
-            <video
+            <DemoVideo
               key={demo.id}
               src={demo.videoUrl}
               poster={demo.posterUrl || undefined}
               aria-label={demo.title}
               controls
+              deferUntilVisible
               autoPlay
               muted
               loop
               playsInline
-              preload="metadata"
               onLoadedMetadata={(e) =>
                 recordOrientation(demo.id, e.currentTarget.videoWidth, e.currentTarget.videoHeight)
               }
@@ -181,11 +182,10 @@ export function PhotoAnimationShowcase({
                       className="h-full w-full scale-[1.03] object-cover transition duration-300 group-hover:scale-108"
                     />
                   ) : (
-                    <video
+                    <DemoVideo
                       src={item.videoUrl}
                       muted
                       playsInline
-                      preload="metadata"
                       className="h-full w-full object-cover"
                     />
                   )}

@@ -29,6 +29,7 @@ import {
 import { formatAgeWithUnit } from "@/lib/i18n";
 import {
   validateDynamicVideoSubmission,
+  normalizeLetterSender,
   type PublicAgeStepperField,
   type PublicGenderField,
   type PublicOverlayMockup,
@@ -39,6 +40,7 @@ import {
   type PublicVideoFormField,
   type PublicVideoTemplateConfig,
 } from "@/lib/video/form-config";
+import { santaCopy } from "@/lib/video/santa-copy";
 import { buildTemplateVars, interpolateVideoText } from "@/lib/video/template-vars";
 import type { ChildGender, Lang } from "@/lib/types";
 
@@ -349,6 +351,7 @@ export function DynamicVideoForm({
     }
   }
 
+  const santa = template.slug === "santa-letter" ? santaCopy[videoLang] : null;
   const computedVars = buildTemplateVars({ lang: videoLang, fields });
   const enteredChildName = (fields.childName || fields.name || "").trim();
 
@@ -390,27 +393,35 @@ export function DynamicVideoForm({
     const vocVal = fields[vocKey] || "";
     const vocOpen = Boolean(showVocative[field.fieldKey] || vocVal);
     const hasErr = errorField === field.fieldKey;
+    const sender = field.fieldKey === "sender" ? normalizeLetterSender(val) : "";
     const cleanLabel = field.label.replace(/\s*\(\d+[–-]\d+\s*симв\.?\)\s*/i, "").trim();
 
     return (
       <div key={field.fieldKey} className="space-y-2">
-        <label className="block text-sm font-semibold text-[var(--color-ink)]">
+        <label htmlFor={field.fieldKey} className="block text-sm font-semibold text-[var(--color-ink)]">
           {cleanLabel || field.label}
           {field.required && (
             <span className="ml-0.5 text-[var(--color-accent)]">*</span>
           )}
         </label>
         <input
+          id={field.fieldKey}
           maxLength={field.maxLength}
           value={val}
           onChange={(e) => setFieldValue(field.fieldKey, e.target.value)}
-          placeholder={field.placeholder || ""}
+          placeholder={field.placeholder || (field.fieldKey === "mischief" && santa ? santa.mischief : "")}
           className={`${inputClass} ${
             hasErr
               ? "border-rose-400 bg-rose-50/70 ring-2 ring-rose-200"
               : "border-[var(--color-rule)] focus:border-[var(--color-sky-ink)] focus:ring-2 focus:ring-[var(--color-sky-ink)]/15"
           }`}
         />
+        {santa && field.fieldKey === "sender" && (sender || enteredChildName) && (
+          <div className="space-y-2 rounded-2xl bg-[var(--color-sky-bg)] p-4 text-sm leading-relaxed">
+            {sender && <p>«{interpolateVideoText(santa.elf, { ...computedVars, sender })}»</p>}
+            {enteredChildName && <p>«{interpolateVideoText(santa.greeting, computedVars)}»</p>}
+          </div>
+        )}
         {field.enableVocative && !vocOpen && (
           <button
             type="button"
@@ -768,7 +779,7 @@ export function DynamicVideoForm({
               </span>
             </div>
             <textarea
-              rows={2}
+              rows={santa ? 4 : 2}
               maxLength={field.maxLength}
               value={val}
               onChange={(e) => {
@@ -946,7 +957,7 @@ export function DynamicVideoForm({
             <div
               className={`flex h-full w-full flex-col items-center justify-center overflow-hidden border-2 shadow-md transition ${
                 preview
-                  ? "border-[#91662a]/80 bg-[#ebd4a8]"
+                  ? mockup.framePreset === "none" ? "border-none shadow-none" : "border-[#91662a]/80 bg-[#ebd4a8]"
                   : "border-dashed border-[#91662a] bg-[#f6e4c1]/95 group-hover:scale-[1.03] group-hover:bg-[#fff6e5]"
               }`}
               style={{
@@ -959,7 +970,7 @@ export function DynamicVideoForm({
                 <img
                   src={preview.url}
                   alt={preview.name}
-                  className="h-full w-full object-cover object-top"
+                  className="h-full w-full object-cover object-[50%_35%]"
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center gap-1 px-1.5 text-center">

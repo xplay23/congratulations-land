@@ -30,8 +30,8 @@ function NavIcon({ icon }: { icon: CmsNavItem["icon"] }) {
 export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
   const pathname = usePathname() || "/";
   const cleanPath = stripLocalePrefix(pathname);
-  const { lang, setLang, l } = useLanguage();
-  const { pricing } = usePricing();
+  const { lang, setLang, l, assistantContext } = useLanguage();
+  const { pricing, santa } = usePricing();
   const [menuOpen, setMenuOpen] = useState(false);
   const [dismissedDropdown, setDismissedDropdown] = useState<string>();
   const [scrolled, setScrolled] = useState(false);
@@ -71,6 +71,7 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
           icon: "video",
           serviceKey: "video",
         },
+        ...(santa ? [{ label: isUk ? "Відео від Санты" : "Видео от Санты", href: "/santa", icon: "video" as const }] : []),
         {
           label: isUk ? "Іменна казка PDF" : "Именная сказка PDF",
           href: "/kazka",
@@ -116,8 +117,8 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
 
   const isActiveHref = (href: string): boolean => {
     if (href === "/") return cleanPath === "/";
-    if (href === "/svyatyj-mykolaj") {
-      return cleanPath === "/svyatyj-mykolaj" || cleanPath === "/create/video";
+    if (cleanPath === "/create/video") {
+      return href === (assistantContext?.variation === "santa-letter" ? "/santa" : "/svyatyj-mykolaj");
     }
     if (href === "/kazka") {
       return cleanPath === "/kazka" || cleanPath === "/create/storybook";

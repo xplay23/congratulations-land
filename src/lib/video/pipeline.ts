@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
@@ -108,7 +109,7 @@ async function createWatermarkedPreviewVideo(
   const watermarkText = "VIDEOVITANNYA PREVIEW";
   const vf = [
     "scale=640:360",
-    `drawtext=text='${watermarkText}':fontcolor=white:fontsize=42:x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.72:boxborderw=16:borderw=2:bordercolor=black`,
+    `drawtext=fontfile=assets/fonts/georgiab.ttf:text='${watermarkText}':fontcolor=white:fontsize=42:x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.72:boxborderw=16:borderw=2:bordercolor=black`,
   ].join(",");
 
   await execFileAsync("ffmpeg", [
@@ -207,7 +208,7 @@ async function runTemplateVideoPipeline(opts: {
           throw new Error("Empty personalized Santa line: " + vl.id);
         }
         if (!rendered) continue;
-        const tts = await synthesizeElevenLabsBuffer({
+        const speech = {
           text: rendered,
           languageCode: payload.lang,
           voiceId: vl.voiceId ?? effectiveVoiceId,
@@ -215,16 +216,20 @@ async function runTemplateVideoPipeline(opts: {
           modelId: effectiveModelId,
           stability: effectiveStability,
           similarityBoost: effectiveSimilarity,
-          cmsConfig: baseCmsConfig,
-        });
-        const mp3Path = path.join(audioDir, `dyn_${shot.key}_${vl.id}.mp3`);
-        fs.writeFileSync(mp3Path, tts.buffer);
+        };
+        // The worker retries the entire order when a later render step fails.
+        // Reuse only completed audio for this order and the same synthesis settings.
+        const digest = createHash("sha256")
+          .update(JSON.stringify([shot.key, vl.id, speech]))
+          .digest("hex");
+        const mp3Path = path.join(audioDir, `dyn_${digest}.mp3`);
+        if (!fs.statSync(mp3Path, { throwIfNoEntry: false })?.size) {
+          const tts = await synthesizeElevenLabsBuffer({ ...speech, cmsConfig: baseCmsConfig });
+          costTracker.addElevenLabsUsage(`video_tts_${vl.id}`, tts.charCount, tts.modelIdUsed);
+          fs.writeFileSync(mp3Path + ".part", tts.buffer);
+          fs.renameSync(mp3Path + ".part", mp3Path);
+        }
         dynamicAudioByLineId[vl.id] = mp3Path;
-        costTracker.addElevenLabsUsage(
-          `video_tts_${vl.id}`,
-          tts.charCount,
-          tts.modelIdUsed
-        );
         modeUsed = "real_ffmpeg_elevenlabs";
       }
     }

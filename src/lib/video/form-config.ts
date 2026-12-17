@@ -148,6 +148,10 @@ export interface DynamicValidationError {
   error: string;
 }
 
+export function normalizeLetterSender(value: string) {
+  return value.trim().replace(/^(?:от|від)(?:\s+|$)/iu, "").trim();
+}
+
 export function validateDynamicVideoSubmission(opts: {
   formFields: PublicVideoFormField[];
   fields: Record<string, string>;
@@ -181,6 +185,7 @@ export function validateDynamicVideoSubmission(opts: {
         };
       }
     } else if (block.blockType === "textField") {
+      if (block.fieldKey === "sender") normalizedFields.sender = normalizeLetterSender(normalizedFields.sender || "");
       const val = normalizedFields[block.fieldKey] || "";
       if (block.required && !val) {
         return {

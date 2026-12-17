@@ -12,7 +12,7 @@ export interface VideoTemplateVarsInput {
  */
 export function buildTemplateVars(input: VideoTemplateVarsInput): Record<string, string> {
   const { lang, fields } = input;
-  const vars: Record<string, string> = {};
+  const vars: Record<string, string> = { mischief: "" };
 
   for (const [k, v] of Object.entries(fields)) {
     vars[k] = typeof v === "string" ? v.trim() : String(v ?? "").trim();

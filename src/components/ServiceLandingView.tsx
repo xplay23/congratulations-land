@@ -15,7 +15,7 @@ import { RenderBlocks } from "@/components/RenderBlocks";
 import { PhotoAnimationShowcase } from "@/components/PhotoAnimationShowcase";
 import { StorybookShowcaseReader } from "@/components/StorybookShowcaseReader";
 import { VideoShowcasePlayer } from "@/components/VideoShowcasePlayer";
-import { NicholasServiceLanding } from "@/components/NicholasServiceLanding";
+import { VideoServiceLanding } from "@/components/NicholasServiceLanding";
 import { StorybookServiceLanding } from "@/components/StorybookServiceLanding";
 import { PhotoAnimationServiceLanding } from "@/components/PhotoAnimationServiceLanding";
 import {
@@ -188,7 +188,7 @@ export function ServiceLandingView({
 
   if (svcKey === "video" || item.slug === "svyatyj-mykolaj") {
     return (
-      <NicholasServiceLanding
+      <VideoServiceLanding
         item={item}
         allServices={allServices}
         variations={variations}

@@ -174,7 +174,7 @@ function SocialLinks({ links, isUk }: { links: CmsSocialLink[]; isUk: boolean })
 
 export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
   const { lang, l } = useLanguage();
-  const { pricing } = usePricing();
+  const { pricing, santa } = usePricing();
   const isUk = lang === "uk";
 
   const defaultColumns: CmsSiteShell["footerColumns"] = [
@@ -185,6 +185,7 @@ export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
           label: isUk ? "Відео від Святого Миколая" : "Видео от Святого Николая",
           href: "/svyatyj-mykolaj",
         },
+        ...(santa ? [{ label: isUk ? "Відео від Санты" : "Видео от Санты", href: "/santa" }] : []),
         {
           label: isUk ? "Іменна казка PDF" : "Именная сказка PDF",
           href: "/kazka",

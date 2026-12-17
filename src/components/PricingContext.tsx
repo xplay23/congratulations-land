@@ -8,7 +8,12 @@ import {
 } from "@/lib/pricing-defaults";
 import type { PricingConfig, ServiceId } from "@/lib/types";
 
+import type { getSantaOffer } from "@/lib/cms-content";
+
+type SantaOffer = Awaited<ReturnType<typeof getSantaOffer>>;
+
 interface PricingContextValue {
+  santa: (NonNullable<SantaOffer> & { price: number }) | null;
   pricing: PricingConfig;
   getStorybookPrice: (pageCount?: number) => number;
   getVideoPrice: () => number;
@@ -23,8 +28,10 @@ const PricingContext = createContext<PricingContextValue | null>(null);
 
 export function PricingProvider({
   initialPricing,
+  santaOffer,
   children,
 }: {
+  santaOffer?: SantaOffer;
   initialPricing?: PricingConfig;
   children: React.ReactNode;
 }) {
@@ -71,6 +78,9 @@ export function PricingProvider({
   return (
     <PricingContext.Provider
       value={{
+        santa: santaOffer && pricing.services.video.enabled && !pricing.services.video.comingSoon
+          ? { ...santaOffer, price: santaOffer.priceOverrideUah ?? getVideoPrice() }
+          : null,
         pricing,
         getStorybookPrice,
         getVideoPrice,
@@ -87,6 +97,7 @@ export function usePricing() {
   const ctx = useContext(PricingContext);
   if (!ctx) {
     return {
+      santa: null,
       pricing: DEFAULT_PRICING_CONFIG,
       getStorybookPrice: (pageCount?: number) =>
         getStorybookPriceFromConfig(DEFAULT_PRICING_CONFIG, pageCount),

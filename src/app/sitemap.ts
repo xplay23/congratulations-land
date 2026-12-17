@@ -5,7 +5,9 @@ import {
   getCmsPages,
   getCmsPosts,
   getCmsServices,
+  getSantaOffer,
 } from "@/lib/cms-content";
+import { getPricingConfig } from "@/lib/settings";
 import { LEGAL_PAGES } from "@/lib/site-content";
 
 export const dynamic = "force-dynamic";
@@ -19,11 +21,13 @@ function getSiteUrl(): string {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();
-  const [services, pages, categories, posts] = await Promise.all([
+  const [services, pages, categories, posts, santa, pricing] = await Promise.all([
     getCmsServices("uk"),
     getCmsPages("uk"),
     getCmsBlogCategories("uk"),
     getCmsPosts("uk"),
+    getSantaOffer("uk"),
+    getPricingConfig(),
   ]);
 
   const pageRoutes =
@@ -34,6 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const routeSet = new Set<string>([
     "/",
     ...pageRoutes,
+    ...(santa && pricing.services.video.enabled && !pricing.services.video.comingSoon ? ["/santa"] : []),
     ...services
       .filter((s) => s.status !== "hidden")
       .map((item) => `/${item.slug}`),

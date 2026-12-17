@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoVideo } from "@/components/DemoVideo";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -536,7 +537,7 @@ function PricingTableBlockView({
   services: CmsServiceItem[];
 }) {
   const { lang, l } = useLanguage();
-  const { pricing, getStorybookPrice, getServicePrice } = usePricing();
+  const { pricing, santa, getStorybookPrice, getServicePrice } = usePricing();
   const isUk = lang === "uk";
 
   const sbBasePrice = getStorybookPrice(6);
@@ -698,6 +699,12 @@ function PricingTableBlockView({
                   <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">
                     {item.shortDescription}
                   </p>
+                  {svcKey === "video" && santa && (
+                    <Link href={l("/santa")} className="flex items-center gap-3 rounded-2xl bg-[var(--color-surface)] p-3 text-sm font-bold hover:underline">
+                      <img src={santa.posterUrl} alt="" className="h-12 w-16 rounded-lg object-cover" />
+                      <span>{santa.title} · {santa.price} ₴</span>
+                    </Link>
+                  )}
 
                   <ul className="space-y-2 border-t border-[var(--color-ink)]/10 pt-4 text-xs font-semibold text-[var(--color-ink)]">
                     {style.facts.map((fact) => (
@@ -1608,10 +1615,11 @@ export function RenderBlocks({
                   className={`relative w-full overflow-hidden rounded-3xl border border-[var(--color-rule)] bg-[var(--color-ink)] shadow-[var(--shadow-card)] ${aspect}`}
                 >
                   {block.fileUrl ? (
-                    <video
+                    <DemoVideo
                       src={block.fileUrl}
                       controls
                       playsInline
+                      deferUntilVisible
                       autoPlay={block.autoplay}
                       muted={block.autoplay}
                       className="absolute inset-0 h-full w-full object-contain"
