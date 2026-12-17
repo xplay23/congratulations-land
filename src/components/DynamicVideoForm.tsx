@@ -53,7 +53,9 @@ function buildWizardSteps(formFields: PublicVideoFormField[]): WizardStep[] {
   const photoFields: PublicVideoFormField[] = [];
 
   for (const field of formFields) {
-    if (
+    if (field.blockType === "textField" && field.fieldKey === "mischief") {
+      storyFields.push(field);
+    } else if (
       field.blockType === "genderField" ||
       field.blockType === "textField" ||
       field.blockType === "ageStepperField"
@@ -1196,6 +1198,7 @@ export function DynamicVideoForm({
         {currentStep.id === "story" && (
           <div className="space-y-5">
             {currentStep.fields.map((f) => {
+              if (f.blockType === "textField") return renderTextField(f);
               if (f.blockType === "praisePresetsField") return renderPraiseField(f);
               if (f.blockType === "selectCardsField") return renderSelectCardsField(f);
               return null;
@@ -1211,6 +1214,12 @@ export function DynamicVideoForm({
           </div>
         )}
       </div>
+
+      {isLastStep && template.parentAdviceText && (
+        <aside className="rounded-2xl bg-[var(--color-sky-bg)] p-4 text-sm">
+          <strong>{template.parentAdviceTitle}</strong> {template.parentAdviceText}
+        </aside>
+      )}
 
       {/* Step Footer Navigation */}
       <div className="space-y-3 pt-1">

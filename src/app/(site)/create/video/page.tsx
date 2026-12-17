@@ -303,6 +303,16 @@ export default function CreateVideoPage() {
         </div>
       )}
 
+      {selectedVariation?.demoVideoUrl && variations.length > 1 && (
+        <details className="mx-auto max-w-[560px]">
+          <summary className="cursor-pointer text-sm font-semibold text-[var(--color-sky-ink)]">
+            {selectedVariation.title} ? ? {selectedVariation.shortBadge}
+          </summary>
+          <video className="mt-3 aspect-video w-full rounded-2xl" key={selectedVariation.demoVideoUrl}
+            controls playsInline preload="none" poster={selectedVariation.posterUrl}
+            src={selectedVariation.demoVideoUrl} />
+        </details>
+      )}
       <DynamicVideoForm
         key={activeTemplate.slug}
         template={activeTemplate}

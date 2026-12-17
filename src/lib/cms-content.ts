@@ -1319,6 +1319,8 @@ export async function getCmsServiceVariations(
           ? `/api/config/video-template-frame?templateSlug=${encodeURIComponent(vtSlug)}&shotKey=first`
           : "/samples/video-nikolai/poster.jpg";
 
+        const demo = asString(doc.demoVideoUrl).replace("{lang}", locale);
+        const legacyDemo = demo.startsWith("/samples/video-nikolai/demo_video_");
         return {
           id: String(doc.id),
           variationSlug: asString(doc.variationSlug),
@@ -1335,16 +1337,11 @@ export async function getCmsServiceVariations(
           description: asString(doc.description),
           posterUrl: resolveMediaUrl(
             doc.previewImage,
-            asString(doc.fallbackPosterUrl) || firstShotPosterFallback
+            asString(doc.fallbackPosterUrl).replace("/samples/video-nikolai/poster.jpg", "/samples/nicholas_preview.jpg") || firstShotPosterFallback
           ),
           demoVideoUrl: resolveMediaUrl(
             doc.demoVideo,
-            asString(
-              doc.demoVideoUrl,
-              locale === "ru"
-                ? "/samples/video-nikolai/demo_video_ru.mp4"
-                : "/samples/video-nikolai/demo_video_uk.mp4"
-            )
+            legacyDemo || !demo ? `/samples/demo_video_${locale}.mp4` : demo
           ),
           videoTemplateId: (() => {
             const vt = doc.videoTemplate;

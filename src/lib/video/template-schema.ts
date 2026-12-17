@@ -15,6 +15,7 @@ export const AudioTrimSegmentSchema = z.object({
 export const VoiceLineConfigSchema = z.object({
   id: z.string().min(1),
   label: z.string().optional(),
+  voiceId: z.string().trim().min(1).optional(),
   mode: z.enum(["static", "dynamic"]),
   offsetSec: z.number().min(0).default(0),
   text: z.string().default(""),
@@ -73,6 +74,8 @@ export const VideoShotConfigSchema = z.object({
   id: z.string().min(1),
   key: z.string().min(1),
   label: z.string().optional(),
+  speechGroup: z.string().min(1).optional(),
+  photoZoom: z.boolean().optional(),
   videoAssetId: z.union([z.number(), z.string()]).nullable().optional(),
   sourceDurationSec: z.number().min(0).optional(),
   trimStart: z.number().min(0).default(0),
@@ -218,6 +221,8 @@ export interface AssembleManifestOverlay {
 export interface AssembleManifestShot {
   id: string;
   key: string;
+  speechGroup?: string;
+  photoZoom?: boolean;
   videoPath: string;
   trimStart: number;
   durationMode: "fixed" | "fit_to_speech";

@@ -3,6 +3,7 @@ import { getCmsAiConfig, type CmsAiRuntimeConfig } from "@/lib/cms-ai-config";
 const FALLBACK_PREMADE_VOICE_ID = "pqHfZKP75CvOlQylNhV4"; // Bill - Wise, Mature, Balanced (premade)
 
 export interface ElevenLabsSynthesisOptions {
+  allowVoiceFallback?: boolean;
   text: string;
   languageCode?: string | null;
   voiceId?: string | null;
@@ -96,7 +97,7 @@ export async function synthesizeElevenLabsBuffer(
     opts.languageCode
   );
 
-  if (res.status === 402 && voiceId !== FALLBACK_PREMADE_VOICE_ID) {
+  if (res.status === 402 && opts.allowVoiceFallback !== false && voiceId !== FALLBACK_PREMADE_VOICE_ID) {
     console.warn(
       `[elevenlabs] Voice ${voiceId} requires paid plan (402); falling back to premade voice ${FALLBACK_PREMADE_VOICE_ID}`
     );

@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
             const tts = await synthesizeElevenLabsBuffer({
               text: vl.text,
               languageCode: lang,
-              voiceId: body.voiceId ?? tpl.elevenLabsVoiceId,
+              voiceId: vl.voiceId ?? body.voiceId ?? tpl.elevenLabsVoiceId,
               modelId: body.modelId ?? tpl.elevenLabsModelId,
               stability: body.stability ?? tpl.stability,
               similarityBoost: body.similarityBoost ?? tpl.similarityBoost,

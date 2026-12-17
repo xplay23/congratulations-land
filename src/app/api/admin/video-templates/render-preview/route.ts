@@ -91,6 +91,13 @@ export async function POST(req: NextRequest) {
       ? parseTimelineConfig(body.timelineConfig)
       : parseTimelineConfig(effectiveTemplate.timelineConfig);
 
+    // One narration can span multiple consecutive shots. Preview the complete passage.
+    const group = mode === "shot"
+      ? timeline.shots.find(s => s.key === body.shotKey || s.id === body.shotKey)?.speechGroup
+      : undefined;
+    if (group) timeline.shots = timeline.shots.filter(s => s.speechGroup === group);
+    const onlyShot = mode === "shot" && !group ? body.shotKey : undefined;
+
     cleanupOldPreviews();
     fs.mkdirSync(PREVIEW_DIR, { recursive: true });
 
@@ -108,7 +115,7 @@ export async function POST(req: NextRequest) {
     const dynamicAudioByLineId: Record<string, string> = {};
     if (body.synthesizeDynamic) {
       for (const shot of timeline.shots) {
-        if (mode === "shot" && shot.key !== body.shotKey && shot.id !== body.shotKey) {
+        if (onlyShot && shot.key !== onlyShot && shot.id !== onlyShot) {
           continue;
         }
         for (const vl of shot.voiceLines[lang] || []) {
@@ -118,7 +125,8 @@ export async function POST(req: NextRequest) {
           const tts = await synthesizeElevenLabsBuffer({
             text: rendered,
             languageCode: lang,
-            voiceId: effectiveTemplate.elevenLabsVoiceId,
+            voiceId: vl.voiceId ?? effectiveTemplate.elevenLabsVoiceId,
+            allowVoiceFallback: baseTemplate.slug !== "santa-letter",
             modelId: effectiveTemplate.elevenLabsModelId,
             stability: effectiveTemplate.stability,
             similarityBoost: effectiveTemplate.similarityBoost,
@@ -132,7 +140,7 @@ export async function POST(req: NextRequest) {
 
     const demoPhoto =
       (body.demoPhotoUploadId ? resolveUploadPath(body.demoPhotoUploadId) : null) ||
-      getDefaultDemoPhotoPath();
+      getDefaultDemoPhotoPath(baseTemplate.slug);
 
     const { manifest, resolvedScriptLines } = await buildAssembleManifestFromTemplate({
       template: effectiveTemplate,
@@ -142,7 +150,7 @@ export async function POST(req: NextRequest) {
       fields,
       uploadPaths: { photo: demoPhoto },
       dynamicAudioByLineId,
-      onlyShot: mode === "shot" ? body.shotKey : undefined,
+      onlyShot,
     });
 
     const outFilename = `${jobId}.mp4`;
@@ -153,7 +161,7 @@ export async function POST(req: NextRequest) {
       manifest,
       manifestPath,
       outPath,
-      onlyShot: mode === "shot" ? body.shotKey : undefined,
+      onlyShot,
     });
 
     // Cleanup temp job manifest/audio dir (keep final mp4)

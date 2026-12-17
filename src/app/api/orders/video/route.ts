@@ -49,6 +49,10 @@ export async function POST(req: NextRequest) {
       ? await getPublicVideoTemplateConfig(templateKey, lang)
       : null;
 
+    if ((variationSlug === "santa-letter" || body.templateSlug === "santa-letter") &&
+        (templateCfg?.slug !== "santa-letter" || !templateCfg.formFields.length)) {
+      return NextResponse.json({error:"Santa template unavailable"}, {status:503});
+    }
     let payload: VideoOrderPayload;
 
     if (templateCfg && templateCfg.formFields.length > 0) {

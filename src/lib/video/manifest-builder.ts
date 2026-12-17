@@ -67,7 +67,11 @@ export function getAssembleVideoScriptPath(): string {
   return path.resolve(process.cwd(), "video-pipeline", "scripts", "assemble_video.py");
 }
 
-export function getDefaultDemoPhotoPath(): string {
+export function getDefaultDemoPhotoPath(slug?: string): string {
+  if (slug === "santa-letter") {
+    const portrait = path.resolve(process.cwd(), "video-pipeline", "santa", "demo.jpg");
+    if (fs.existsSync(portrait)) return portrait;
+  }
   return path.resolve(process.cwd(), "public", "samples", "nicholas_preview.jpg");
 }
 
@@ -268,7 +272,7 @@ export async function buildAssembleManifestFromTemplate(
       const photoPath =
         uploadPaths[ov.photoFieldKey] ||
         uploadPaths.photo ||
-        getDefaultDemoPhotoPath();
+        getDefaultDemoPhotoPath(template.slug);
       if (!fs.existsSync(photoPath)) {
         throw new Error(
           `Overlay "${ov.id}" photo file not found for field "${ov.photoFieldKey}"`
@@ -302,6 +306,8 @@ export async function buildAssembleManifestFromTemplate(
       id: shot.id,
       key: shot.key,
       videoPath: vidAsset.filePath,
+      speechGroup: shot.speechGroup,
+      photoZoom: shot.photoZoom,
       trimStart: shot.trimStart,
       durationMode: shot.durationMode,
       fixedDuration: shot.fixedDuration,

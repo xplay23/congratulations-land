@@ -736,6 +736,16 @@ def render_shot_clip(
         fc.append(f"{cur_v}{ov_lbl}overlay=0:0:shortest=1{nxt_v}")
         cur_v = nxt_v
 
+    if shot.get("photoZoom") and overlays:
+        # Keep the portrait registered to the page by moving the composite.
+        frames = max(1, round(shot_dur * fps))
+        fc.append(
+            f"{cur_v}scale=3840:-2,zoompan=z='1+0.11*on/{frames}':"
+            f"x='(iw-iw/zoom)*0.28':y='(ih-ih/zoom)*0.5':"
+            f"d=1:s={width}x{height}:fps={fps},setsar=1[vzoom]"
+        )
+        cur_v = "[vzoom]"
+
     if source_has_audio:
         af = [
             f"atrim=start={trim_start:.3f}:duration={shot_dur:.3f}",
@@ -773,6 +783,55 @@ def render_shot_clip(
     ]
     run(cmd)
     return probe_duration(out_mkv)
+
+
+def plan_speech_groups(shots, voices):
+    """Budget consecutive shots against one uninterrupted, measured voiceover."""
+    planned = []
+    i = 0
+    while i < len(shots):
+        first = shots[i]
+        group = first.get("speechGroup")
+        i += 1
+        if not group:
+            planned.append(first)
+            continue
+        members = [first]
+        while i < len(shots) and shots[i].get("speechGroup") == group:
+            members.append(shots[i])
+            i += 1
+        lines = voices[first["key"]]
+        if len(members) == 1 or not lines:
+            planned.extend(members)
+            continue
+        if any(voices[m["key"]] for m in members[1:]):
+            raise ValueError("Only the first shot of a speech group can carry narration")
+        seconds = max(v["offsetSec"] + v["dur"] for v in lines) + 0.55
+        if seconds < 10:
+            members = members[:2]
+        lengths = [probe_duration(Path(m["videoPath"])) - m.get("trimStart", 0)
+                   for m in members]
+        if min(lengths) <= 0:
+            raise ValueError("Speech group has no usable footage")
+        seconds += sum((m.get("transitionIn") or {}).get("duration", 0.25)
+                       for m in members[1:])
+        # Insert a second look at the portrait for unusually long stories.
+        portrait = next((m for m in reversed(planned) if m.get("photoZoom")), None)
+        if portrait and seconds > sum(lengths) * 1.12:
+            extra = max(4.0, seconds - sum(lengths) + 0.25)
+            cutaway = dict(portrait, key=first["key"] + "_portrait", voiceLines=[],
+                           transitionIn={"type": "fade", "duration": 0.25},
+                           _plannedDuration=extra)
+            voices[cutaway["key"]] = []
+            seconds -= extra - 0.25
+        else:
+            cutaway = None
+        ratio = seconds / sum(lengths)
+        for j, (member, length) in enumerate(zip(members, lengths)):
+            if cutaway and j == len(members) - 1:
+                planned.append(cutaway)
+            planned.append(dict(member, _plannedDuration=length * ratio))
+    return planned
 
 
 def build_from_manifest(
@@ -858,6 +917,7 @@ def _build_impl(
     stage_times["voicePreparation"] = time.perf_counter() - t0
     stage_start = time.perf_counter()
 
+    shots = plan_speech_groups(shots, processed_voices)
     # 2. Compute shot durations & render individual clips
     clip_list: list[tuple[str, Path, float, dict[str, Any]]] = []
     for s_idx, shot in enumerate(shots):
@@ -870,7 +930,10 @@ def _build_impl(
         v_list = processed_voices[s_key]
 
         video_stretch = 1.0
-        if speed_segments:
+        if "_plannedDuration" in shot:
+            target_dur = shot["_plannedDuration"]
+            video_stretch = max(1.0, target_dur / available_src)
+        elif speed_segments:
             target_dur = sum(
                 (float(seg["end"]) - float(seg["start"])) * float(seg.get("factor", 1.0))
                 for seg in speed_segments
@@ -923,6 +986,7 @@ def _build_impl(
             clip_cache_dir is not None
             and renderer is not None
             and not shot.get("overlays")
+            and "_plannedDuration" not in shot
             and shot.get("durationMode") != "fit_to_speech"
         ):
             try:

@@ -181,6 +181,9 @@ async function runTemplateVideoPipeline(opts: {
   await updateOrderProgress(orderId, "video_tts", 20);
 
   const hasElevenLabs = Boolean(baseCmsConfig.elevenLabsApiKey?.trim());
+  if (!hasElevenLabs && template.slug === "santa-letter") {
+    throw new Error("Santa orders require personalized speech");
+  }
   const effectiveVoiceId =
     voiceIdOverride?.trim() ||
     template.elevenLabsVoiceId?.trim() ||
@@ -200,11 +203,15 @@ async function runTemplateVideoPipeline(opts: {
       for (const vl of shot.voiceLines[payload.lang] || []) {
         if (vl.mode !== "dynamic") continue;
         const rendered = interpolateVideoText(vl.text || "", vars);
+        if (!rendered && template.slug === "santa-letter") {
+          throw new Error("Empty personalized Santa line: " + vl.id);
+        }
         if (!rendered) continue;
         const tts = await synthesizeElevenLabsBuffer({
           text: rendered,
           languageCode: payload.lang,
-          voiceId: effectiveVoiceId,
+          voiceId: vl.voiceId ?? effectiveVoiceId,
+          allowVoiceFallback: template.slug !== "santa-letter",
           modelId: effectiveModelId,
           stability: effectiveStability,
           similarityBoost: effectiveSimilarity,
@@ -311,6 +318,9 @@ export async function runVideoPipeline(
       return;
     }
 
+    if (payload.templateSlug === "santa-letter" || payload.variationSlug === "santa-letter") {
+      throw new Error("Santa template unavailable");
+    }
     // 2. Legacy fallback to assemble_pilot.py (kept for backward compatibility)
     const { clean, preview, base } = getOrderDirs(orderId);
     const pilotRoot = getPilotRoot();
