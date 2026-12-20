@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
 import { usePricing } from "@/components/PricingContext";
+import { santaCopy } from "@/lib/video/santa-copy";
 import { PhotoAnimationShowcase } from "@/components/PhotoAnimationShowcase";
 import { FaqSection } from "@/components/FaqSection";
 import { ArticleCards } from "@/components/ArticleCards";
@@ -443,7 +444,7 @@ export function HomeRedesign({
                   </h2>
                   <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">
                     {isUk
-                      ? "Звернення по імені, фото дитини у Книзі добрих справ та похвала за її успіхи."
+                      ? "Миколай звертається до дитини на ім’я, показує її фото в Книзі добрих справ і хвалить за успіхи."
                       : "Обращение по имени, фото ребёнка в Книге добрых дел и похвала за его успехи."}
                   </p>
                 </div>
@@ -464,7 +465,7 @@ export function HomeRedesign({
                 </div>
                 <img src={santa.posterUrl} alt="" className="aspect-[16/10] w-full rounded-2xl object-cover" />
                 <div className="space-y-1.5">
-                  <h2 className="font-display text-xl font-extrabold">{isUk ? "Відео від Санты" : "Видео от Санты"}</h2>
+                  <h2 className="font-display text-xl font-extrabold">{santaCopy[lang].label}</h2>
                   <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">«{santa.description}»</p>
                 </div>
               </div>
@@ -659,7 +660,7 @@ export function HomeRedesign({
               <h2 className="font-display max-w-2xl text-3xl font-extrabold leading-[1.15] text-[var(--color-ink)] sm:text-4xl">
                 <IconVideoGift className="mr-2.5 inline-block h-9 w-9 align-[-0.2em] sm:mr-3 sm:h-11 sm:w-11" />
                 {isUk
-                  ? "Звертається по імені та відкриває Книгу добрих справ"
+                  ? "Звертається до дитини на ім’я та відкриває Книгу добрих справ"
                   : "Обращается по имени и открывает Книгу добрых дел"}
               </h2>
 
@@ -753,7 +754,7 @@ export function HomeRedesign({
                     time: "0:05",
                     icon: <IconVoiceName className="h-11 w-11 shrink-0" />,
                     title: isUk
-                      ? "Лагідне звернення по імені"
+                      ? "Лагідне звертання на ім’я"
                       : "Ласковое обращение по имени",
                     desc: isUk
                       ? "Вітається українською або російською так, як дитину звуть удома."

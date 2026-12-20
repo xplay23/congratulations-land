@@ -6,9 +6,10 @@ import {
   getServicePriceFromConfig,
   getStorybookPriceFromConfig,
 } from "@/lib/pricing-defaults";
-import type { PricingConfig, ServiceId } from "@/lib/types";
+import type { Lang, PricingConfig, ServiceId } from "@/lib/types";
+import { santaCopy } from "@/lib/video/santa-copy";
 
-import type { getSantaOffer } from "@/lib/cms-content";
+import type { CmsServiceItem, getSantaOffer } from "@/lib/cms-content";
 
 type SantaOffer = Awaited<ReturnType<typeof getSantaOffer>>;
 
@@ -110,4 +111,41 @@ export function usePricing() {
     };
   }
   return ctx;
+}
+
+type PricingItem = Pick<CmsServiceItem,
+  "slug" | "serviceKey" | "label" | "title" | "coverImageUrl" | "shortDescription" | "ctaOrderUrl"
+> & { priceUah: number; isOrderable: boolean };
+
+// The CMS table and fallback page both list Santa separately, although checkout
+// treats it as a variation of the Nicholas video.
+export function usePricingItems(services: CmsServiceItem[], lang: Lang) {
+  const { pricing, santa, getServicePrice } = usePricing();
+  const items: PricingItem[] = [];
+  for (const item of services) {
+    const key = item.serviceKey;
+    if (item.status === "hidden" || (key === "custom" && item.basePriceUah <= 0)) continue;
+    const config = key === "custom" ? undefined : pricing.services[key];
+    const isOrderable = Boolean(item.ctaOrderUrl && item.status === "active" &&
+      (!config || (config.enabled && !config.comingSoon)));
+    const priceUah = key === "custom" ? item.basePriceUah
+      : getServicePrice(key, key === "storybook" ? { pageCount: 6 } : undefined);
+    items.push({ ...item, priceUah, isOrderable });
+
+    if (item.slug === "svyatyj-mykolaj" && isOrderable && santa) {
+      const copy = santaCopy[lang];
+      items.push({
+        slug: "santa",
+        serviceKey: "video",
+        label: copy.label,
+        title: copy.label,
+        shortDescription: copy.intro,
+        coverImageUrl: santa.posterUrl,
+        ctaOrderUrl: "/create/video?variation=santa-letter",
+        priceUah: santa.price,
+        isOrderable: true,
+      });
+    }
+  }
+  return items;
 }

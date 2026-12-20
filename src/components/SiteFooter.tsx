@@ -5,6 +5,7 @@ import { ChevronUp, Facebook, Github, Instagram, Link2, Linkedin, Send, Youtube 
 import { useEffect, useId, useRef, useState } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { usePricing } from "@/components/PricingContext";
+import { santaCopy } from "@/lib/video/santa-copy";
 import { openCookieSettings } from "@/components/CookieConsent";
 import type { CmsSiteShell, CmsSocialLink } from "@/lib/cms-content";
 
@@ -185,7 +186,7 @@ export function SiteFooter({ shell }: { shell?: CmsSiteShell }) {
           label: isUk ? "Відео від Святого Миколая" : "Видео от Святого Николая",
           href: "/svyatyj-mykolaj",
         },
-        ...(santa ? [{ label: isUk ? "Відео від Санты" : "Видео от Санты", href: "/santa" }] : []),
+        ...(santa ? [{ label: santaCopy[lang].label, href: "/santa" }] : []),
         {
           label: isUk ? "Іменна казка PDF" : "Именная сказка PDF",
           href: "/kazka",

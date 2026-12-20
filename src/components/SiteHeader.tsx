@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "./LanguageContext";
 import { usePricing } from "./PricingContext";
+import { santaCopy } from "@/lib/video/santa-copy";
 import { stripLocalePrefix } from "@/lib/locale";
 import { UI_TEXT } from "@/lib/i18n";
 import type { CmsNavItem, CmsSiteShell } from "@/lib/cms-content";
@@ -71,7 +72,7 @@ export function SiteHeader({ shell }: { shell?: CmsSiteShell }) {
           icon: "video",
           serviceKey: "video",
         },
-        ...(santa ? [{ label: isUk ? "Відео від Санты" : "Видео от Санты", href: "/santa", icon: "video" as const }] : []),
+        ...(santa ? [{ label: santaCopy[lang].label, href: "/santa", icon: "video" as const }] : []),
         {
           label: isUk ? "Іменна казка PDF" : "Именная сказка PDF",
           href: "/kazka",

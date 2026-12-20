@@ -26,7 +26,8 @@ import {
 } from "lucide-react";
 import { resolveSpacingClass } from "@engine/lib/blocks/spacing";
 import { useLanguage } from "@/components/LanguageContext";
-import { usePricing } from "@/components/PricingContext";
+import { usePricing, usePricingItems } from "@/components/PricingContext";
+import { santaCopy } from "@/lib/video/santa-copy";
 import { openCookieSettings } from "@/components/CookieConsent";
 import { PhotoAnimationShowcase } from "@/components/PhotoAnimationShowcase";
 import { ContactForm } from "@/components/ContactForm";
@@ -537,35 +538,19 @@ function PricingTableBlockView({
   services: CmsServiceItem[];
 }) {
   const { lang, l } = useLanguage();
-  const { pricing, santa, getStorybookPrice, getServicePrice } = usePricing();
+  const { getStorybookPrice } = usePricing();
   const isUk = lang === "uk";
 
   const sbBasePrice = getStorybookPrice(6);
   const sbLongPrice = getStorybookPrice(8);
 
-  const pricedServices = services.filter(
-    (item) =>
-      item.status !== "hidden" &&
-      (item.serviceKey !== "custom" || item.basePriceUah > 0)
-  );
+  const pricedServices = usePricingItems(services, lang);
+  const activeServices = pricedServices.filter(item => item.isOrderable);
+  const upcomingServices = pricedServices.filter(item => !item.isOrderable);
 
-  const activeServices: CmsServiceItem[] = [];
-  const upcomingServices: CmsServiceItem[] = [];
-
-  for (const item of pricedServices) {
-    const svcKey = item.serviceKey !== "custom" ? item.serviceKey : undefined;
-    const svc = svcKey ? pricing.services[svcKey] : undefined;
-    const isOrderable = Boolean(
-      item.ctaOrderUrl &&
-        item.status === "active" &&
-        (svc ? svc.enabled && !svc.comingSoon : true)
-    );
-    if (isOrderable) activeServices.push(item);
-    else upcomingServices.push(item);
-  }
-
-  const getCardStyle = (item: CmsServiceItem) => {
+  const getCardStyle = (item: Pick<CmsServiceItem, "serviceKey" | "slug">) => {
     if (item.serviceKey === "video" || item.slug === "svyatyj-mykolaj") {
+      const duration = item.slug === "santa" ? santaCopy[lang].duration : "≈ 49 с";
       return {
         cardClass: "card-pattern-sky border-[var(--color-sky-border)]",
         inkClass: "text-[var(--color-sky-ink)]",
@@ -575,8 +560,8 @@ function PricingTableBlockView({
         ctaIcon: <Video className="h-4 w-4" aria-hidden="true" />,
         ctaLabel: isUk ? "Створити відео" : "Создать видео",
         facts: isUk
-          ? ["~49 сек · HD 720p · UA / RU", "Прев’ю зі звуком до оплати", "Зберігання 30 днів і Telegram"]
-          : ["~49 сек · HD 720p · RU / UA", "Превью со звуком до оплаты", "Хранение 30 дней и Telegram"],
+          ? [`${duration} · HD 720p · UA / RU`, "Прев’ю зі звуком до оплати", "Доступ протягом 30 днів і доставка в Telegram"]
+          : [`${duration} · HD 720p · RU / UA`, "Превью со звуком до оплаты", "Доступ в течение 30 дней и доставка в Telegram"],
       };
     }
     if (item.serviceKey === "storybook" || item.slug === "kazka") {
@@ -593,6 +578,7 @@ function PricingTableBlockView({
           : ["6 художественных стилей и 2 формата вёрстки", "Бесплатное превью текста и 2 страниц", "Холд Plata by mono · печатный PDF"],
       };
     }
+    const isAlbum = item.serviceKey === "photo_album";
     return {
       cardClass: "card-pattern-sage border-[var(--color-sage-border)]",
       inkClass: "text-[var(--color-sage-ink)]",
@@ -600,10 +586,16 @@ function PricingTableBlockView({
       cutoutBg: "bg-[var(--color-sage-bg)]",
       icon: <IconLivingPhoto className="h-11 w-11 shrink-0" />,
       ctaIcon: <ImagePlay className="h-4 w-4" aria-hidden="true" />,
-      ctaLabel: isUk ? "Оживити фото" : "Оживить фото",
-      facts: isUk
-        ? ["Full HD 1080p без водяних знаків", "Безкоштовний повтор до оплати", "Скасування холду в один клік"]
-        : ["Full HD 1080p без водяных знаков", "Бесплатный повтор до оплаты", "Отмена холда в один клик"],
+      ctaLabel: isAlbum
+        ? (isUk ? "Створити альбом" : "Создать альбом")
+        : (isUk ? "Оживити фото" : "Оживить фото"),
+      facts: isAlbum
+        ? isUk
+          ? ["Горизонтальне або вертикальне відео", "Ваша музика або трек із бібліотеки", "Перше фото оживає в прев’ю"]
+          : ["Горизонтальное или вертикальное видео", "Ваша музыка или трек из библиотеки", "Первое фото оживает в превью"]
+        : isUk
+          ? ["Full HD 1080p без водяних знаків", "Безкоштовний повтор до оплати", "Скасування холду в один клік"]
+          : ["Full HD 1080p без водяных знаков", "Бесплатный повтор до оплаты", "Отмена холда в один клик"],
     };
   };
 
@@ -615,17 +607,11 @@ function PricingTableBlockView({
 
   return (
     <div className="space-y-14 sm:space-y-16">
-      {/* Active Services — 3 Tactile Pastel Pricing Cards */}
+      {/* Active services */}
       {activeServices.length > 0 && (
-        <section className="grid gap-6 lg:grid-cols-3">
+        <section className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {activeServices.map((item) => {
-            const svcKey = item.serviceKey !== "custom" ? item.serviceKey : undefined;
-            const priceUah = svcKey
-              ? getServicePrice(
-                  svcKey,
-                  svcKey === "storybook" ? { pageCount: 6 } : undefined
-                )
-              : item.basePriceUah;
+            const { serviceKey: svcKey, priceUah } = item;
             const style = getCardStyle(item);
             const isStorybook = svcKey === "storybook";
 
@@ -662,10 +648,8 @@ function PricingTableBlockView({
                       surfaceClass="bg-[var(--color-surface)]"
                       cutoutBgClass={style.cutoutBg}
                       price={
-                        isStorybook
-                          ? isUk
-                            ? `від ${sbBasePrice} ₴`
-                            : `от ${sbBasePrice} ₴`
+                        isStorybook || svcKey === "photo_album"
+                          ? `${isUk ? "від" : "от"} ${priceUah} ₴`
                           : `${priceUah} ₴`
                       }
                       details={
@@ -699,12 +683,6 @@ function PricingTableBlockView({
                   <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">
                     {item.shortDescription}
                   </p>
-                  {svcKey === "video" && santa && (
-                    <Link href={l("/santa")} className="flex items-center gap-3 rounded-2xl bg-[var(--color-surface)] p-3 text-sm font-bold hover:underline">
-                      <img src={santa.posterUrl} alt="" className="h-12 w-16 rounded-lg object-cover" />
-                      <span>{santa.title} · {santa.price} ₴</span>
-                    </Link>
-                  )}
 
                   <ul className="space-y-2 border-t border-[var(--color-ink)]/10 pt-4 text-xs font-semibold text-[var(--color-ink)]">
                     {style.facts.map((fact) => (
@@ -786,7 +764,7 @@ function PricingTableBlockView({
                 <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-stretch">
                   <span className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[oklch(86%_0.048_32)] bg-[var(--color-accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--color-accent)]">
                     <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    {isUk ? "Скоро запуск" : "Скоро запуск"}
+                    {isUk ? "Незабаром" : "Скоро"}
                   </span>
                   <Link
                     href={l(`/${item.slug}`)}

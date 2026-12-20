@@ -29,13 +29,12 @@ export default async function SantaPage() {
 
   const text = landingCopy[locale];
   const copy = santaCopy[locale];
-  const durations = { ru: "1:41", uk: "1:42" };
   const presentation: VideoPresentation = {
     background: "/samples/santa_hero_bg.mp4",
     poster: "/samples/santa_hero_poster.jpg",
     priceOverride: offer.priceOverrideUah ?? null,
     eyebrow: text.eyebrow,
-    duration: durations[locale],
+    duration: copy.duration,
     demos: (["uk", "ru"] as const).flatMap(lang => {
       const demo = offers[lang];
       return demo ? [{
@@ -45,7 +44,7 @@ export default async function SantaPage() {
         recipientName: landingCopy[lang].name,
         age: "",
         achievement: landingCopy[lang].achievement,
-        duration: durations[lang],
+        duration: santaCopy[lang].duration,
       }] : [];
     }),
     moments: [

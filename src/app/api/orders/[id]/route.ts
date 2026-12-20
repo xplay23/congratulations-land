@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { getPayload } from "@engine/lib/payload";
+import { localizeSantaAdvice } from "@/lib/video/santa-labels";
 import {
   cleanupExpiredOrders,
   getOrderById,
@@ -133,7 +134,9 @@ export async function GET(
           );
           if (tpl) {
             parentAdviceTitle = tpl.parentAdviceTitle || undefined;
-            parentAdviceText = tpl.parentAdviceText || undefined;
+            parentAdviceText = tpl.slug === "santa-letter" && order.lang === "uk" && tpl.parentAdviceText
+              ? localizeSantaAdvice(tpl.parentAdviceText)
+              : tpl.parentAdviceText || undefined;
           }
         }
         safeResult = {

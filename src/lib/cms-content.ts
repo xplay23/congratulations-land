@@ -3,6 +3,7 @@ import { getPayload } from "@engine/lib/payload";
 import { getCmsContentCacheVersion } from "@/lib/cms-cache";
 import { lexicalToHtmlString } from "@/lib/lexical-render";
 import { DEFAULT_PRICING_CONFIG } from "@/lib/pricing-defaults";
+import { localizeSantaTitle } from "@/lib/video/santa-labels";
 import {
   BLOG_ARTICLES,
   BLOG_HUBS,
@@ -1273,7 +1274,9 @@ export async function getCmsPages(locale: Lang): Promise<CmsPageItem[]> {
             status: doc.status === "draft" ? "draft" : "published",
             title,
             eyebrow: asString(doc.eyebrow) || undefined,
-            h1: asString(doc.h1, title),
+            h1: slug === "tsiny" && locale === "uk"
+              ? asString(doc.h1, title).replace("відео привітання", "відеопривітання")
+              : asString(doc.h1, title),
             subtitle: asString(doc.subtitle) || undefined,
             sections: mapRawBlocks(doc.sections, allReviews),
             seoTitle: asString(meta.title, `${title} | VideoVitannya`),
@@ -1333,7 +1336,9 @@ export async function getCmsServiceVariations(
             typeof doc.priceOverrideUah === "number" && doc.priceOverrideUah > 0
               ? Math.round(doc.priceOverrideUah)
               : null,
-          title: asString(doc.title),
+          title: doc.variationSlug === "santa-letter"
+            ? localizeSantaTitle(asString(doc.title), locale)
+            : asString(doc.title),
           shortBadge: asString(doc.shortBadge),
           description: asString(doc.description),
           posterUrl: resolveMediaUrl(

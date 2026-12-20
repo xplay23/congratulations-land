@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, Clock } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
-import { usePricing } from "@/components/PricingContext";
+import { usePricing, usePricingItems } from "@/components/PricingContext";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { FaqSection } from "@/components/FaqSection";
 import {
@@ -20,17 +20,13 @@ export function PricingPageView({
   services: CmsServiceItem[];
 }) {
   const { lang, l } = useLanguage();
-  const { pricing, getStorybookPrice, getServicePrice } = usePricing();
+  const { getStorybookPrice } = usePricing();
   const isUk = lang === "uk";
 
   const sbBasePrice = getStorybookPrice(6);
   const sbLongPrice = getStorybookPrice(8);
 
-  const pricedServices = services.filter(
-    (item) =>
-      item.status !== "hidden" &&
-      (item.serviceKey !== "custom" || item.basePriceUah > 0)
-  );
+  const pricedServices = usePricingItems(services, lang);
 
   return (
     <div className="space-y-12 pb-2">
@@ -64,20 +60,7 @@ export function PricingPageView({
 
         <div className="divide-y divide-[var(--color-rule-2)]">
           {pricedServices.map((item) => {
-            const svcKey =
-              item.serviceKey !== "custom" ? item.serviceKey : undefined;
-            const svc = svcKey ? pricing.services[svcKey] : undefined;
-            const isOrderable = Boolean(
-              item.ctaOrderUrl &&
-                item.status === "active" &&
-                (svc ? svc.enabled && !svc.comingSoon : true)
-            );
-            const priceUah = svcKey
-              ? getServicePrice(
-                  svcKey,
-                  svcKey === "storybook" ? { pageCount: 6 } : undefined
-                )
-              : item.basePriceUah;
+            const { serviceKey: svcKey, isOrderable, priceUah } = item;
 
             return (
               <div
@@ -130,7 +113,7 @@ export function PricingPageView({
                   ) : (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-paper-2)] px-4 py-2.5 text-xs font-medium text-[var(--color-muted)]">
                       <Clock className="h-3.5 w-3.5" />
-                      {isUk ? "Скоро запуск" : "Скоро запуск"}
+                      {isUk ? "Незабаром" : "Скоро"}
                     </span>
                   )}
                 </div>

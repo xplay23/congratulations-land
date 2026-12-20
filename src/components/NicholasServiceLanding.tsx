@@ -406,7 +406,7 @@ export function VideoServiceLanding({
             <h2 className="font-display max-w-2xl text-3xl font-extrabold leading-[1.15] text-[var(--color-ink)] sm:text-4xl">
               <IconVideoGift className="mr-2.5 inline-block h-9 w-9 align-[-0.2em] sm:mr-3 sm:h-11 sm:w-11" />
               {isUk
-                ? "Послухайте, як звучить звернення по імені"
+                ? "Послухайте, як у відео звертаються до дитини на ім’я"
                 : "Послушайте, как звучит обращение по имени"}
             </h2>
 
@@ -477,7 +477,7 @@ export function VideoServiceLanding({
                 {
                   time: "0:05",
                   title: isUk
-                    ? "Лагідне звернення по імені"
+                    ? "Лагідне звертання на ім’я"
                     : "Ласковое обращение по имени",
                   desc: isUk
                     ? "Вітається українською або російською так, як дитину чи дорослого звуть удома."

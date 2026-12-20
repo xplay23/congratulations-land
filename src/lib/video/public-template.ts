@@ -8,6 +8,7 @@ import type {
   PublicVideoTemplateConfig,
 } from "./form-config";
 import type { Lang } from "@/lib/types";
+import { localizeSantaAdvice, localizeSantaField, localizeSantaTitle } from "./santa-labels";
 
 function asStr(v: unknown, fallback = ""): string {
   return typeof v === "string" ? v : fallback;
@@ -229,5 +230,14 @@ export async function getPublicVideoTemplateConfig(
       : await getVideoTemplateBySlug(String(idOrSlug), locale);
 
   if (!doc || doc.enabled === false) return null;
-  return mapTemplateDocToPublicConfig(doc);
+  const config = mapTemplateDocToPublicConfig(doc);
+  if (doc.slug === "santa-letter" && locale === "uk") {
+    config.title = localizeSantaTitle(config.title, locale);
+    config.cardTitle = localizeSantaTitle(config.cardTitle, locale);
+    config.parentAdviceText = localizeSantaAdvice(config.parentAdviceText);
+    for (const field of config.formFields) {
+      field.label = localizeSantaField(field.fieldKey, field.label);
+    }
+  }
+  return config;
 }
