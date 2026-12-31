@@ -1111,7 +1111,7 @@ export async function generateRemainingBookIllustrations(params: {
     updatedPages: StoryPageItem[],
     completed: number,
     totalRemaining: number
-  ) => void;
+  ) => void | Promise<void>;
   costTracker?: AiCostTracker;
 }): Promise<StoryPageItem[]> {
   const [{ imageClient: client, config }, sbConfig] = await Promise.all([
@@ -1162,7 +1162,7 @@ export async function generateRemainingBookIllustrations(params: {
       });
       updatedPages[idx] = rendered;
       completed += 1;
-      params.onPageComplete?.(
+      await params.onPageComplete?.(
         updatedPages.map((p) => ({ ...p })),
         completed,
         pendingIndices.length
@@ -1170,7 +1170,8 @@ export async function generateRemainingBookIllustrations(params: {
     }
   }
 
-  await Promise.all(Array.from({ length: Math.min(concurrency, pendingIndices.length) }, worker));
+  const done = await Promise.allSettled(Array.from({ length: Math.min(concurrency, pendingIndices.length) }, worker));
+  for (const result of done) if (result.status === "rejected") throw result.reason;
   return updatedPages;
 }
 

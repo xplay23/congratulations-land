@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getOrderById, markOrderPaymentCancelled } from "@/lib/db";
-import { cancelMonoInvoice } from "@/lib/payments/mono";
+import { getOrderById } from "@/lib/db";
+import { cancelOrderPayment } from "@/lib/payments/orders";
 import { getOrCreateSessionId, getVerifiedEmailFromCookie } from "@/lib/session";
 import { assertSafeId } from "@/lib/storage";
 
@@ -44,11 +44,7 @@ export async function POST(
       );
     }
 
-    if (order.monoInvoiceId) {
-      await cancelMonoInvoice(order.monoInvoiceId, `cancel_${order.id}`);
-    }
-
-    const updated = await markOrderPaymentCancelled(order.id, "reversed");
+    const updated = await cancelOrderPayment(order.id);
     return NextResponse.json({
       ok: true,
       status: updated?.status || "failed",

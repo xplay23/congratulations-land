@@ -2,25 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/admin-auth";
 import {
   getOrderById,
-  markOrderPaid,
-  markOrderPaymentCancelled,
-  resetOrderForResume,
-  setOrderMonoInvoice,
+  getDb,
   updateOrderAiEditsLimit,
 } from "@/lib/db";
 import { sendPaidOrderEmail } from "@/lib/email/mailer";
-import {
-  cancelMonoInvoice,
-  fetchMonoInvoiceStatus,
-  isMonoSandboxMode,
-} from "@/lib/payments/mono";
+import { isMonoSandboxMode } from "@/lib/payments/mono";
 import { assertSafeId, resolveUploadPath } from "@/lib/storage";
-import {
-  isStorybookFinalizationActive,
-  runStorybookPipeline,
-  triggerStorybookFinalization,
-} from "@/lib/storybook/pipeline";
-import type { StorybookOrderPayload, StorybookResult } from "@/lib/types";
+import { triggerStorybookFinalization } from "@/lib/storybook/pipeline";
+import { reconcileOrder, cancelOrderPayment } from "@/lib/payments/orders";
+import type { StorybookOrderPayload } from "@/lib/types";
 import { getAppBaseUrl } from "@/lib/url";
 
 type AdminOrderAction =
@@ -39,7 +29,7 @@ export async function POST(
 
   try {
     const { id } = await context.params;
-    let order = await getOrderById(assertSafeId(id));
+    const order = await getOrderById(assertSafeId(id));
     if (!order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
@@ -81,7 +71,7 @@ export async function POST(
           );
         }
 
-        void runStorybookPipeline(order.id, payload);
+        await (await getDb()).query("UPDATE app.orders SET status='generating', progress_step='queued', progress_percent=5, error_message=NULL,updated_at=NOW() WHERE id=$1 AND status='failed' AND result_json IS NULL", [order.id]);
         return NextResponse.json({
           ok: true,
           message: "Stage 1 pipeline restarted.",
@@ -109,15 +99,7 @@ export async function POST(
       }
 
       if (order.status === "generating") {
-        if (isStorybookFinalizationActive(order.id)) {
-          return NextResponse.json({
-            ok: true,
-            message: "Finalization worker is already running in memory.",
-          });
-        }
-        // Stale generating state (e.g. after server restart) -> reset and reclaim
-        const reset = await resetOrderForResume(order.id);
-        if (reset) order = reset;
+        return NextResponse.json({ ok: true, message: "Finalization queued or running." });
       }
 
       const started = await triggerStorybookFinalization(
@@ -153,10 +135,7 @@ export async function POST(
         );
       }
 
-      if (order.monoInvoiceId) {
-        await cancelMonoInvoice(order.monoInvoiceId, `admin_cancel_${order.id}`);
-      }
-      const updated = await markOrderPaymentCancelled(order.id, "reversed");
+      const updated = await cancelOrderPayment(order.id, true);
       return NextResponse.json({
         ok: true,
         status: updated?.status || "failed",
@@ -182,62 +161,9 @@ export async function POST(
         });
       }
 
-      const mono = await fetchMonoInvoiceStatus(order.monoInvoiceId);
-      const sr = order.result as StorybookResult | null;
-      const needsStage2 =
-        order.productType === "storybook" && sr?.generationStage !== "complete";
-
-      if (
-        (mono.status === "hold" || (mono.status === "success" && needsStage2)) &&
-        order.status !== "paid"
-      ) {
-        if (order.status === "generating" && !isStorybookFinalizationActive(order.id)) {
-          await resetOrderForResume(order.id);
-        }
-        const started = await triggerStorybookFinalization(
-          order.id,
-          origin,
-          mono.status,
-          mono.receiptUrl || null
-        );
-        return NextResponse.json({
-          ok: true,
-          monoStatus: mono.status,
-          finalizing: Boolean(started),
-          message: started
-            ? `Mono=${mono.status}: Stage 2 finalization triggered.`
-            : `Mono=${mono.status} synced.`,
-        });
-      }
-
-      if (mono.status === "success" && order.status !== "paid") {
-        const updated = await markOrderPaid(order.id, "success", mono.receiptUrl || null);
-        if (updated) {
-          try {
-            await sendPaidOrderEmail({ order: updated, baseUrl: origin });
-          } catch (mailErr) {
-            console.error("[admin-sync-mono] email error:", mailErr);
-          }
-        }
-        return NextResponse.json({
-          ok: true,
-          monoStatus: "success",
-          status: "paid",
-          message: "Synced Mono=success and marked order paid.",
-        });
-      }
-
-      await setOrderMonoInvoice(
-        order.id,
-        order.monoInvoiceId,
-        order.monoPaymentUrl || "",
-        mono.status
-      );
-      return NextResponse.json({
-        ok: true,
-        monoStatus: mono.status,
-        message: `Mono status synced: ${mono.status}`,
-      });
+      const current = await reconcileOrder(order.id, order.monoInvoiceId);
+      return NextResponse.json({ ok: true, monoStatus: current.monoStatus, status: current.status,
+        message: "Payment status checked." });
     }
 
     if (action === "grant_ai_edit") {

@@ -35,7 +35,7 @@ export async function registerNodeWorkers() {
           watchdog?.postMessage(false);
           return;
         }
-        await setRuntimeState("video:pulse", id || "idle");
+        await setRuntimeState(process.env.VIDEO_QUEUE_KIND === "album" ? "album:pulse" : "video:pulse", id || "idle");
         lastIdle = id ? 0 : Date.now();
         watchdog?.postMessage(Boolean(id));
       };
@@ -56,20 +56,25 @@ export async function registerNodeWorkers() {
     }
   }
   if (dedicatedVideoWorker) return;
-  if (process.env.NODE_ENV === "production") {
+  {
     const { monitorQueue } = await import("./lib/video/monitor");
     const { deliverVideoNotices } = await import("./lib/video/notices");
-    for (const task of [monitorQueue, deliverVideoNotices]) {
+    const { processBook } = await import("./lib/storybook/worker");
+    const { reconcilePending, deliverPaidMail } = await import("./lib/payments/orders");
+    const tasks = [processBook, reconcilePending, deliverPaidMail];
+    if (process.env.NODE_ENV === "production") tasks.push(monitorQueue, deliverVideoNotices);
+    for (const task of tasks) {
+      const interval = task === processBook ? 2500 : 15000;
       const run = async () => {
         try {
           await task();
         } catch {
-          console.error("[video-monitor] Background task failed", task.name);
+          console.error("[orders] Background task failed", task.name);
         } finally {
-          setTimeout(run, 15_000).unref();
+          setTimeout(run, interval).unref();
         }
       };
-      setTimeout(run, 15_000).unref();
+      setTimeout(run, interval).unref();
     }
   }
   const { tickPhotoOrders } = await import("./lib/photo-animation/orders");

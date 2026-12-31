@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getOrderById, markOrderPaid, setOrderCustomerEmail } from "@/lib/db";
-import { sendPaidOrderEmail } from "@/lib/email/mailer";
+import { getOrderById, markOrderPaid } from "@/lib/db";
+import { isMonoSandboxMode } from "@/lib/payments/mono";
 import { assertSafeId } from "@/lib/storage";
 import { triggerStorybookFinalization } from "@/lib/storybook/pipeline";
 import type { StorybookResult } from "@/lib/types";
@@ -17,18 +17,11 @@ export async function POST(
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
-    if (!order.monoInvoiceId?.startsWith("sandbox_")) {
+    if (!order.monoInvoiceId?.startsWith("sandbox_") || !(await isMonoSandboxMode())) {
       return NextResponse.json({ error: "Order has no sandbox invoice" }, { status: 403 });
     }
 
-    try {
-      const body = (await req.json()) as { email?: string };
-      if (body.email?.trim()) {
-        await setOrderCustomerEmail(order.id, body.email.trim().toLowerCase());
-      }
-    } catch {
-      // Optional JSON body
-    }
+    if (order.status !== "preview_ready") return NextResponse.json({ok: true, status: order.status});
 
     const origin = getAppBaseUrl(req);
     const demoReceiptUrl = `https://check.checkbox.ua/sandbox/${order.id}`;
@@ -45,15 +38,7 @@ export async function POST(
 
     const updated = await markOrderPaid(order.id, "success", demoReceiptUrl);
 
-    let emailDelivery: { channel: string; devFile?: string } | null = null;
-    if (updated) {
-      try {
-        emailDelivery = await sendPaidOrderEmail({ order: updated, baseUrl: origin });
-      } catch (mailErr) {
-        console.error("[sandbox-pay] email error:", mailErr);
-      }
-    }
-
+    const emailDelivery = null;
     return NextResponse.json({
       ok: true,
       finalizing: false,

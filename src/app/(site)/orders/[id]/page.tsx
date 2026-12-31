@@ -176,9 +176,11 @@ export default function OrderPage() {
   }, [fetchOrder]);
 
   useEffect(() => {
-    if (!retry && order?.status !== "generating") return;
+    const pendingPayment = order?.status === "preview_ready" &&
+      !order.isSandboxPayment && ["created", "processing", "hold"].includes(order.monoStatus || "");
+    if (!retry && !pendingPayment && order?.status !== "generating") return;
     const refresh = () => { if (!request.current) void fetchOrder(); };
-    const timer = setTimeout(refresh, retry ? Math.min(15000, 2000 * retry) : 2000);
+    const timer = setTimeout(refresh, retry ? Math.min(15000, 2000 * retry) : pendingPayment ? 15000 : 2000);
     window.addEventListener("online", refresh);
     window.addEventListener("focus", refresh);
     return () => {

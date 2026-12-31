@@ -8,7 +8,6 @@ import {
 import { attachSessionCookie, getOrCreateSessionId } from "@/lib/session";
 import { deleteUploadFile } from "@/lib/storage";
 import { getStorybookRuntimeConfig } from "@/lib/storybook/config";
-import { runStorybookPipeline } from "@/lib/storybook/pipeline";
 import type { CompanionGender, LayoutMode, StorybookOrderPayload } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
@@ -206,7 +205,6 @@ export async function POST(req: NextRequest) {
       retentionDays: limits.orderRetentionDays,
     });
 
-    void runStorybookPipeline(order.id, payload);
 
     const res = NextResponse.json({ orderId: order.id, status: order.status });
     return attachSessionCookie(res, sessionId, isNew);

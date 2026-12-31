@@ -118,6 +118,31 @@ async function ensureSchema(pool: Pool): Promise<void> {
         );
 
         CREATE INDEX IF NOT EXISTS idx_app_orders_session ON app.orders(session_id);
+        CREATE TABLE IF NOT EXISTS app.order_invoices (
+          invoice_id TEXT PRIMARY KEY,
+          order_id TEXT NOT NULL REFERENCES app.orders(id) ON DELETE CASCADE,
+          payment_url TEXT NOT NULL,
+          state TEXT NOT NULL,
+          next_check TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          capture_requested TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_order_invoices_order ON app.order_invoices(order_id);
+        INSERT INTO app.order_invoices(invoice_id,order_id,payment_url,state)
+          SELECT mono_invoice_id,id,COALESCE(mono_payment_url,''),COALESCE(mono_status,'created')
+          FROM app.orders WHERE mono_invoice_id IS NOT NULL AND product_type IN ('video','storybook')
+          ON CONFLICT DO NOTHING;
+        CREATE TABLE IF NOT EXISTS app.paid_mail (
+          order_id TEXT PRIMARY KEY REFERENCES app.orders(id) ON DELETE CASCADE,
+          due_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          attempts INT NOT NULL DEFAULT 0,
+          sent_at TIMESTAMPTZ
+        );
+        CREATE TABLE IF NOT EXISTS app.book_work (
+          order_id TEXT PRIMARY KEY REFERENCES app.orders(id) ON DELETE CASCADE,
+          draft JSONB,
+          attempts INT NOT NULL DEFAULT 0
+        );
         CREATE INDEX IF NOT EXISTS idx_app_orders_invoice ON app.orders(mono_invoice_id);
         CREATE INDEX IF NOT EXISTS idx_app_orders_email ON app.orders(LOWER(customer_email));
         CREATE INDEX IF NOT EXISTS idx_app_orders_created_at ON app.orders(created_at DESC);
@@ -321,7 +346,8 @@ export async function getOrderByInvoiceId(
 ): Promise<OrderRecord | null> {
   const pool = await getDb();
   const res = await pool.query<RawOrderRow>(
-    "SELECT * FROM app.orders WHERE mono_invoice_id = $1",
+    `SELECT o.* FROM app.orders o WHERE mono_invoice_id = $1 OR
+       o.id=(SELECT order_id FROM app.order_invoices WHERE invoice_id=$1) LIMIT 1`,
     [invoiceId]
   );
   return res.rows[0] ? mapRow(res.rows[0]) : null;
@@ -370,7 +396,7 @@ export async function updateOrderProgress(
     await pool.query(
       `UPDATE app.orders
        SET progress_step = $1, progress_percent = $2, updated_at = $3
-       WHERE id = $4`,
+       WHERE id = $4 AND status='generating'`,
       [progressStep, progressPercent, now, id]
     );
   }
@@ -400,7 +426,7 @@ export async function failOrderGeneration(
   await pool.query(
     `UPDATE app.orders
      SET status = 'failed', progress_step = 'failed', error_message = $1, updated_at = $2
-     WHERE id = $3`,
+     WHERE id = $3 AND status='generating'`,
     [errorMessage, now, id]
   );
 }
@@ -460,12 +486,17 @@ export async function markOrderPaid(
   ).toISOString();
 
   const res = await pool.query<RawOrderRow>(
-    `UPDATE app.orders
+    `WITH paid AS (UPDATE app.orders
      SET status = 'paid', progress_step = 'preview_ready', progress_percent = 100,
          mono_status = $1, receipt_url = COALESCE($2, receipt_url),
          error_message = NULL, expires_at = $3, updated_at = $4
-     WHERE id = $5
-     RETURNING *`,
+     WHERE id = $5 AND status IN ('preview_ready','generating','failed')
+       AND result_json IS NOT NULL AND mono_status IS DISTINCT FROM 'reversed'
+       AND (product_type='video' OR (product_type='storybook' AND result_json->>'generationStage'='complete'))
+     RETURNING *), mail AS (
+       INSERT INTO app.paid_mail(order_id) SELECT id FROM paid WHERE customer_email IS NOT NULL
+       ON CONFLICT DO NOTHING
+     ) SELECT * FROM paid`,
     [monoStatus, receiptUrl ?? null, expiresAt, now.toISOString(), id]
   );
   return res.rows[0] ? mapRow(res.rows[0]) : null;
@@ -486,12 +517,13 @@ export async function claimOrderFinalization(
     `UPDATE app.orders
      SET status = 'generating',
          progress_step = 'illustrations_final',
-         progress_percent = GREATEST(55, progress_percent),
+         progress_percent = 55,
          mono_status = $1,
          receipt_url = COALESCE($2, receipt_url),
          error_message = NULL,
          updated_at = $3
-     WHERE id = $4 AND status IN ('preview_ready', 'failed')
+     WHERE id = $4 AND status IN ('preview_ready', 'failed') AND product_type='storybook'
+       AND result_json IS NOT NULL AND mono_status IS DISTINCT FROM 'reversed'
      RETURNING *`,
     [monoStatus, receiptUrl ?? null, now, id]
   );
@@ -511,7 +543,7 @@ export async function savePartialStorybookResult(
   await pool.query(
     `UPDATE app.orders
      SET result_json = $1::jsonb, progress_percent = $2, updated_at = $3
-     WHERE id = $4`,
+     WHERE id = $4 AND status='generating' AND progress_percent <= $2`,
     [JSON.stringify(result), progressPercent, now, id]
   );
 }

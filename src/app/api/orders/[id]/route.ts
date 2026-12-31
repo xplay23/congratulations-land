@@ -6,12 +6,10 @@ import { localizeSantaAdvice } from "@/lib/video/santa-labels";
 import {
   cleanupExpiredOrders,
   getOrderById,
-  markOrderPaid,
-  setOrderMonoInvoice,
 } from "@/lib/db";
-import { sendPaidOrderEmail } from "@/lib/email/mailer";
+import { reconcileOrder } from "@/lib/payments/orders";
 import { getProgressLabel } from "@/lib/i18n";
-import { fetchMonoInvoiceStatus, isMonoSandboxMode } from "@/lib/payments/mono";
+import { isMonoSandboxMode } from "@/lib/payments/mono";
 import {
   getOrCreateSessionId,
   getVerifiedEmailFromCookie,
@@ -19,8 +17,6 @@ import {
 } from "@/lib/session";
 import { assertSafeId, getOrderDirs } from "@/lib/storage";
 import { getTelegramBotUsername } from "@/lib/telegram/bot";
-import { triggerStorybookFinalization } from "@/lib/storybook/pipeline";
-import { getAppBaseUrl } from "@/lib/url";
 import { getVideoTemplateBySlug } from "@/lib/video/manifest-builder";
 import type { StorybookResult, VideoOrderPayload, VideoResult } from "@/lib/types";
 import { getPlatformLimits } from "@/lib/settings";
@@ -45,40 +41,7 @@ export async function GET(
       !order.monoInvoiceId.startsWith("sandbox_")
     ) {
       try {
-        const mono = await fetchMonoInvoiceStatus(order.monoInvoiceId);
-        const sr = order.result as StorybookResult | null;
-        const needsStage2 =
-          order.productType === "storybook" && sr?.generationStage !== "complete";
-
-        if (mono.status === "hold" || (mono.status === "success" && needsStage2)) {
-          const started = await triggerStorybookFinalization(
-            order.id,
-            getAppBaseUrl(req),
-            mono.status,
-            mono.receiptUrl || null
-          );
-          if (started) {
-            order = started;
-          }
-        } else if (mono.status === "success") {
-          const updated = await markOrderPaid(order.id, "success", mono.receiptUrl || null);
-          if (updated) {
-            order = updated;
-            try {
-              await sendPaidOrderEmail({ order: updated, baseUrl: getAppBaseUrl(req) });
-            } catch (mailErr) {
-              console.error("[order-get] email error:", mailErr);
-            }
-          }
-        } else if (mono.status && mono.status !== order.monoStatus) {
-          await setOrderMonoInvoice(
-            order.id,
-            order.monoInvoiceId,
-            order.monoPaymentUrl || "",
-            mono.status
-          );
-          order = { ...order, monoStatus: mono.status };
-        }
+        order = await reconcileOrder(order.id, order.monoInvoiceId);
       } catch (monoErr) {
         console.warn("[order-get] mono status check skipped:", monoErr);
       }

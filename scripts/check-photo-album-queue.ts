@@ -86,6 +86,7 @@ try {
     // Expired Nicholas goes first, taking its normal cleanup branch without calling TTS.
     assert.equal(await processNextVideoJob(), true);
     assert.deepEqual((await db.query("SELECT order_id FROM app.video_jobs")).rows, [{ order_id: albumId }]);
+    process.env.VIDEO_QUEUE_KIND = "album";
     const run = processNextVideoJob();
     try {
       for (let poll = 0; poll < 100; poll++) {
@@ -96,6 +97,8 @@ try {
       }
       await db.query("INSERT INTO app.video_jobs (order_id) VALUES ($1)", [nicholasId]);
       assert.equal(await processNextVideoJob(), false, "Second worker started while album was running");
+      process.env.VIDEO_QUEUE_KIND = "video";
+      assert.equal(await processNextVideoJob(), true, "A busy album blocked the video queue");
     } finally {
       await run;
     }
@@ -104,7 +107,6 @@ try {
       "album_assembled",
     );
     await checkSeekPoints(manifest.output, 48);
-    assert.equal(await processNextVideoJob(), true);
     assert.equal(await processNextVideoJob(), false);
     console.log(
       "PASS: payment gate, duplicate enqueue, FIFO, exclusive rendering, portrait MP4 and queue recovery",

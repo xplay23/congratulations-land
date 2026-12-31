@@ -21,6 +21,7 @@ services:
     env_file: .env.production
     environment:
       NODE_ENV: production
+      SPLIT_RENDER_QUEUES: "true"
       PAYLOAD_DB_PUSH: "false"
     depends_on:
       db:
@@ -56,6 +57,7 @@ services:
       NODE_ENV: production
       PAYLOAD_DB_PUSH: "false"
       VIDEO_WORKER: "true"
+      VIDEO_QUEUE_KIND: video
       OP_PG_POOL_MAX: "4"
     depends_on:
       db:
@@ -73,6 +75,13 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
+  album-worker:
+    extends:
+      service: video-worker
+    environment:
+      VIDEO_QUEUE_KIND: album
+    mem_limit: ${ALBUM_WORKER_MEMORY:-2g}
+    cpus: 1
 networks:
   backend:
   application:

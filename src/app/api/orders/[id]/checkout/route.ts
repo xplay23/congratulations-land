@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getOrderById, setOrderCustomerEmail, setOrderMonoInvoice } from "@/lib/db";
+import { getOrderById } from "@/lib/db";
 import { localizeHref } from "@/lib/locale";
-import { createMonoInvoice } from "@/lib/payments/mono";
+import { checkoutInvoice } from "@/lib/payments/orders";
 import { getVerifiedEmailFromCookie } from "@/lib/session";
 import { assertSafeId } from "@/lib/storage";
 import { getAppBaseUrl } from "@/lib/url";
@@ -45,12 +45,9 @@ export async function POST(
       );
     }
 
-    await setOrderCustomerEmail(order.id, resolvedEmail);
-
     if (order.status === "paid") {
       return NextResponse.json({
         alreadyPaid: true,
-        downloadUrl: `/api/orders/${order.id}/download?token=${encodeURIComponent(order.accessToken)}`,
       });
     }
     if (order.status !== "preview_ready") {
@@ -76,7 +73,7 @@ export async function POST(
       order.productType === "storybook" &&
       sr?.generationStage !== "complete";
 
-    const invoice = await createMonoInvoice({
+    const invoice = await checkoutInvoice({
       orderId: order.id,
       amountKopiykas: order.priceKopiykas,
       productName,
@@ -84,9 +81,7 @@ export async function POST(
       baseUrl: origin,
       paymentType: useHold ? "hold" : "debit",
       returnPath: localizeHref(`/orders/${order.id}`, returnLocale),
-    });
-
-    await setOrderMonoInvoice(order.id, invoice.invoiceId, invoice.pageUrl, "created");
+    }, resolvedEmail);
 
     return NextResponse.json({
       invoiceId: invoice.invoiceId,

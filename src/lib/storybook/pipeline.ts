@@ -1,15 +1,16 @@
+import fs from "node:fs";
 import path from "node:path";
 import {
   claimOrderFinalization,
   completeOrderGeneration,
   failOrderGeneration,
-  markOrderPaid,
+  getDb,
   savePartialStorybookResult,
   updateOrderProgress,
 } from "@/lib/db";
-import { sendPaidOrderEmail } from "@/lib/email/mailer";
-import { finalizeMonoInvoice } from "@/lib/payments/mono";
-import { deleteUploadFile, getOrderDirs } from "@/lib/storage";
+import { settleBook, withPaymentLock } from "@/lib/payments/orders";
+
+import { deleteUploadFile, getOrderDirs, resolveUploadPath } from "@/lib/storage";
 import { AiCostTracker } from "@/lib/ai-cost";
 import type { OrderRecord, StorybookOrderPayload, StorybookResult } from "@/lib/types";
 import { generateThreeStepStory } from "./writer";
@@ -22,8 +23,6 @@ import {
   runSequenceConsistencyCheckAndRepair,
 } from "./illustrator";
 import { buildStorybookPdf } from "./pdf";
-
-const activeFinalizations = new Set<string>();
 
 /**
  * Stage 1 (pre-payment preview): extracts factual Vision traits from any uploaded photos,
@@ -38,20 +37,29 @@ export async function runStorybookPipeline(
   try {
     const { clean, preview } = getOrderDirs(orderId);
 
-    await updateOrderProgress(orderId, "photo_vision", 8);
-    const visionPassports = await extractPhotoVisualPassports(payload, costTracker);
-
-    const written = await generateThreeStepStory(
-      payload,
-      (step, pct) => {
+    const db = await getDb();
+    const { rows } = await db.query("SELECT draft FROM app.book_work WHERE order_id=$1", [orderId]);
+    const saved = rows[0]?.draft as Awaited<ReturnType<typeof generateThreeStepStory>> | null;
+    const anchor = path.join(clean, "anchor.png");
+    const companion = path.join(clean, "companion_anchor.png");
+    const reuseAnchor = saved && fs.existsSync(anchor) && !resolveUploadPath(payload.photoUploadId);
+    const reuseCompanion = saved && fs.existsSync(companion) && !resolveUploadPath(payload.companionPhotoUploadId);
+    if ((payload.photoUploadId && !reuseAnchor && !resolveUploadPath(payload.photoUploadId)) ||
+        (payload.companionPhotoUploadId && !reuseCompanion && !resolveUploadPath(payload.companionPhotoUploadId))) {
+      throw new Error("Source photo unavailable, please upload again");
+    }
+    let written = saved;
+    if (!written) {
+      await updateOrderProgress(orderId, "photo_vision", 8);
+      const passports = await extractPhotoVisualPassports(payload, costTracker);
+      written = await generateThreeStepStory(payload, (step, pct) => {
         void updateOrderProgress(orderId, step, pct).catch(() => undefined);
-      },
-      visionPassports,
-      costTracker
-    );
+      }, passports, costTracker);
+      await db.query("UPDATE app.book_work SET draft=$2 WHERE order_id=$1", [orderId, JSON.stringify(written)]);
+    }
 
     await updateOrderProgress(orderId, "anchor_portrait", 45);
-    const anchorPath = await generateCanonicalAnchor({
+    const anchorPath = reuseAnchor ? anchor : await generateCanonicalAnchor({
       payload,
       visualBible: written.visualBible,
       cleanDir: clean,
@@ -60,7 +68,7 @@ export async function runStorybookPipeline(
     // Child photo is no longer needed once canonical portrait anchor is created
     deleteUploadFile(payload.photoUploadId);
 
-    const companionAnchorPath = await generateCompanionAnchor({
+    const companionAnchorPath = reuseCompanion ? companion : await generateCompanionAnchor({
       payload,
       visualBible: written.visualBible,
       cleanDir: clean,
@@ -134,9 +142,8 @@ export async function runStorybookPipeline(
   }
 }
 
-async function runStorybookFinalizationWorker(
-  order: OrderRecord,
-  baseUrl: string
+export async function runStorybookFinalizationWorker(
+  order: OrderRecord
 ): Promise<void> {
   const costTracker = new AiCostTracker();
   try {
@@ -147,6 +154,10 @@ async function runStorybookFinalizationWorker(
     }
 
     const { clean, preview } = getOrderDirs(order.id);
+    if (current.generationStage === "complete" && fs.existsSync(path.join(clean, current.cleanPdfFile))) {
+      await settleBook(order.id);
+      return;
+    }
     const anchorPath = path.join(clean, current.anchorImageFile || "anchor.png");
     const companionAnchorPath = current.companionAnchorFile
       ? path.join(clean, current.companionAnchorFile)
@@ -171,15 +182,13 @@ async function runStorybookFinalizationWorker(
       cleanDir: clean,
       previewDir: preview,
       costTracker,
-      onPageComplete: (updatedPages, done, totalRemaining) => {
+      onPageComplete: async (updatedPages, done, totalRemaining) => {
         const pct = 55 + Math.round((done / Math.max(1, totalRemaining)) * 31);
         workingResult = {
           ...workingResult,
           pages: updatedPages,
         };
-        void savePartialStorybookResult(order.id, workingResult, pct).catch(
-          () => undefined
-        );
+        await savePartialStorybookResult(order.id, workingResult, pct);
         void costTracker.flushToOrder(order.id).catch(() => undefined);
       },
     });
@@ -235,27 +244,7 @@ async function runStorybookFinalizationWorker(
 
     await savePartialStorybookResult(order.id, finalResult, 97);
 
-    // Capture the Plata by mono hold only AFTER the complete clean PDF is safely built
-    if (
-      order.monoInvoiceId &&
-      !order.monoInvoiceId.startsWith("sandbox_") &&
-      order.monoStatus === "hold"
-    ) {
-      await finalizeMonoInvoice(order.monoInvoiceId, order.priceKopiykas);
-    }
-
-    const paidOrder = await markOrderPaid(
-      order.id,
-      "success",
-      order.receiptUrl || null
-    );
-    if (paidOrder) {
-      try {
-        await sendPaidOrderEmail({ order: paidOrder, baseUrl });
-      } catch (mailErr) {
-        console.error(`[storybook-finalize:${order.id}] email error:`, mailErr);
-      }
-    }
+    await settleBook(order.id);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Post-payment finalization failed";
     console.error(`[storybook-finalize:${order.id}]`, err);
@@ -264,34 +253,20 @@ async function runStorybookFinalizationWorker(
     await costTracker.flushToOrder(order.id).catch((e) => {
       console.error(`[storybook-finalize:${order.id}] cost flush error:`, e);
     });
-    activeFinalizations.delete(order.id);
   }
 }
 
-export function isStorybookFinalizationActive(orderId: string): boolean {
-  return activeFinalizations.has(orderId);
-}
-
-/**
- * Triggers idempotent Stage 2 post-payment generation (for remaining storybook pages)
- * and captures the Plata by mono hold once the clean PDF succeeds.
- */
+// The durable generating state is the queue. The polling worker owns execution.
 export async function triggerStorybookFinalization(
   orderId: string,
-  baseUrl: string,
+  _baseUrl: string,
   monoStatus: string,
   receiptUrl?: string | null
 ): Promise<OrderRecord | null> {
-  if (activeFinalizations.has(orderId)) {
-    return null;
-  }
-
-  const claimed = await claimOrderFinalization(orderId, monoStatus, receiptUrl);
-  if (!claimed) {
-    return null;
-  }
-
-  activeFinalizations.add(orderId);
-  void runStorybookFinalizationWorker(claimed, baseUrl);
-  return claimed;
+  return withPaymentLock(orderId, async current => {
+    if (current.status === "generating" || current.status === "paid") return current;
+    if (!current.monoInvoiceId || (!current.monoInvoiceId.startsWith("sandbox_") &&
+        !["hold","success"].includes(current.monoStatus || ""))) return null;
+    return claimOrderFinalization(orderId, monoStatus, receiptUrl);
+  });
 }

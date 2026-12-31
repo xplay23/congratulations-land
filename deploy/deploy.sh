@@ -45,17 +45,24 @@ fi
 candidate=$(mktemp .release.env.XXXXXX)
 revision_file=$(mktemp .source-commit.XXXXXX)
 switch_started=0
+draining=0
+query_db() {
+  compose release.env exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -At -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+}
 previous_worker=$(compose release.env ps -q video-worker 2>/dev/null || true)
 finish() {
   local status=$?
   if (( switch_started )); then
     echo "Deployment interrupted or verification failed. Restoring $previous_image." >&2
     if [[ -n $previous_worker ]]; then
-      compose release.env up -d --no-deps --pull never --wait --wait-timeout 110 web video-worker || status=1
+      compose release.env up -d --no-deps --pull never --wait --wait-timeout 110 web video-worker album-worker || status=1
     else
       compose "$candidate" stop video-worker || status=1
       compose release.env up -d --no-deps --pull never --wait --wait-timeout 110 web || status=1
     fi
+  fi
+  if (( draining )); then
+    query_db <<< "DELETE FROM app.runtime_state WHERE key='deploy:drain'" || status=1
   fi
   rm -f -- "$candidate" "$revision_file"
   exit "$status"
@@ -95,8 +102,18 @@ smoke() {
   done
 }
 
+# Stop new claims. Orders arriving during the switch remain durable in PostgreSQL.
+draining=1
+query_db <<< "INSERT INTO app.runtime_state(key,value) VALUES ('deploy:drain','1') ON CONFLICT(key) DO UPDATE SET updated_at=NOW()"
+for ((attempt=1; attempt<=120; attempt++)); do
+  busy=$(query_db <<< "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND classid=387214 AND objid IN (2,3,4) AND granted")
+  [[ $busy != 0 ]] || break
+  sleep 5
+done
+[[ $busy == 0 ]] || { echo "Active generation still running. Leaving current release online." >&2; exit 1; }
 switch_started=1
-compose "$candidate" up -d --no-deps --pull never --wait --wait-timeout 110 web video-worker
+compose "$candidate" up -d --no-deps --pull never --wait --wait-timeout 110 video-worker album-worker
+compose "$candidate" up -d --no-deps --pull never --wait --wait-timeout 110 web
 for ((attempt=1; attempt<=15; attempt++)); do
   [[ $(http_status /) != 200 ]] || break
   sleep 3

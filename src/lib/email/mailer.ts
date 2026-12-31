@@ -17,6 +17,7 @@ export function hasDeliveryEmail() {
 }
 
 export async function sendEmail(params: {
+  idempotencyKey?: string;
   to: string;
   subject: string;
   html: string;
@@ -30,6 +31,7 @@ export async function sendEmail(params: {
       method: "POST",
       signal: AbortSignal.timeout(15_000),
       headers: {
+        ...(params.idempotencyKey ? { "Idempotency-Key": params.idempotencyKey } : {}),
         Authorization: `Bearer ${resendKey}`,
         "Content-Type": "application/json",
       },
@@ -126,6 +128,7 @@ export async function sendAuthCodeAndMagicLinkEmail(params: {
 }
 
 export async function sendPaidOrderEmail(params: {
+  automatic?: boolean;
   order: OrderRecord;
   baseUrl: string;
 }): Promise<SendMailResult | null> {
@@ -186,5 +189,5 @@ export async function sendPaidOrderEmail(params: {
     </div>
   `;
 
-  return sendEmail({ to: email, subject, html, text });
+  return sendEmail({ to: email, subject, html, text, idempotencyKey: params.automatic ? "paid-" + params.order.id : undefined });
 }
