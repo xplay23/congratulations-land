@@ -143,7 +143,9 @@ export default function OrderPage() {
       if (res.status === 403 || res.status === 404) {
         setRetry(0);
         setOrder(null);
-        setLoadError(data.error || "Order not found");
+        setLoadError(res.status === 403
+          ? (lang === "ru" ? "Нет доступа к заказу." : "Немає доступу до замовлення.")
+          : (lang === "ru" ? "Заказ не найден." : "Замовлення не знайдено."));
         return;
       }
       if (!res.ok) throw new Error(data.error || "Order not found");
@@ -154,7 +156,7 @@ export default function OrderPage() {
     } catch {
       if (request.current !== controller) return;
       setRetry(n => n + 1);
-      setLoadError(lang === "ru" ? "Нет связи с сервером. Повторяем запрос автоматически." : "Connection interrupted. Retrying automatically.");
+      setLoadError(lang === "ru" ? "Нет связи с сервером. Повторяем запрос автоматически." : "Зв’язок із сервером перервано. Автоматично повторюємо запит.");
     } finally {
       clearTimeout(timeout);
       if (request.current === controller) request.current = null;
@@ -395,7 +397,7 @@ export default function OrderPage() {
           </h1>
           <p className="text-sm text-[var(--color-ink-2)]">{loadError}</p>
           <button type="button" className="underline" onClick={() => void fetchOrder()}>
-            {isUk ? "Retry" : "Повторить"}
+            {isUk ? "Спробувати ще раз" : "Повторить"}
           </button>
           <div className="pt-1">
             <Link href={l("/")} className="btn-primary px-6 py-3 text-sm">

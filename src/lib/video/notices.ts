@@ -24,8 +24,8 @@ export async function deliverVideoNotices() {
   `);
   for (const row of rows) {
     const link = getAppBaseUrl() + localizeHref("/orders/" + encodeURIComponent(row.order_id), row.lang);
-    const subject = row.lang === "ru" ? "Ваше видео готово к просмотру" : "Your video is ready to preview";
-    const label = row.lang === "ru" ? "Посмотреть видео" : "Watch preview";
+    const subject = row.lang === "ru" ? "Ваше видео готово к просмотру" : "Ваше відео готове до перегляду";
+    const label = row.lang === "ru" ? "Посмотреть видео" : "Переглянути відео";
     try {
       await sendEmail({ to: row.email, subject, text: label + " " + link,
         html: `<p>${subject}</p><p><a href="${link}">${label}</a></p>` });

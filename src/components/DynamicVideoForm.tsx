@@ -216,7 +216,14 @@ export function DynamicVideoForm({
       if (uploads[fieldKey]) fd.append("replaceUploadId", uploads[fieldKey]);
       const res = await fetch("/api/uploads", { method: "POST", body: fd });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Upload failed");
+      if (!res.ok) {
+        if (!isUk) throw new Error(data.error || "Не удалось загрузить фото.");
+        setError(data.error?.startsWith("Unsupported format") ? "Завантажте фото у форматі JPG, PNG або WebP."
+          : data.error?.includes("10 MB") ? "Розмір фото не має перевищувати 10 МБ."
+          : "Не вдалося завантажити фото. Спробуйте ще раз.");
+        URL.revokeObjectURL(localUrl);
+        return;
+      }
       setUploads((prev) => ({ ...prev, [fieldKey]: data.uploadId }));
       setUploadPreviews((prev) => ({
         ...prev,
@@ -224,7 +231,8 @@ export function DynamicVideoForm({
       }));
       if (errorField === fieldKey) setErrorField(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed");
+      URL.revokeObjectURL(localUrl);
+      setError(isUk ? "Не вдалося завантажити фото. Перевірте з’єднання та спробуйте ще раз." : e instanceof Error ? e.message : "Не удалось загрузить фото.");
     } finally {
       setUploadingKey(null);
     }
@@ -342,12 +350,20 @@ export function DynamicVideoForm({
       const data = await res.json();
       if (!res.ok) {
         if (data.fieldKey) setErrorField(data.fieldKey);
+        if (isUk) {
+          setSubmitting(false);
+          setError(data.fieldKey && data.error ? data.error
+            : res.status === 503 ? "Створення відео тимчасово недоступне. Спробуйте пізніше."
+            : res.status === 429 ? "Ви досягли ліміту попередніх переглядів. Поверніться до своїх відео на головній сторінці."
+            : "Не вдалося оформити замовлення. Перевірте дані та спробуйте ще раз.");
+          return;
+        }
         if (data.code === "offline" && !isUk) throw new Error("Создание видео временно недоступно. Попробуйте ещё раз позже.");
         throw new Error(data.error || "Failed creating video order");
       }
       router.push(l(`/orders/${data.orderId}`));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
+      setError(isUk ? "Не вдалося отримати відповідь. Перевірте на головній сторінці, чи з’явилося ваше замовлення." : err instanceof Error ? err.message : "Не удалось отправить запрос.");
       setSubmitting(false);
     }
   }

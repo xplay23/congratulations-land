@@ -306,10 +306,10 @@ export default function CreateVideoPage() {
         </details>
       )}
       {queue?.state === "offline" && <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-4">
-        {isUk ? "Video creation is temporarily unavailable. This page will check again automatically." : "Создание видео временно недоступно. Страница проверит доступность автоматически."}
+        {isUk ? "Створення відео тимчасово недоступне. Ми автоматично перевіримо, коли можна буде продовжити." : "Создание видео временно недоступно. Страница проверит доступность автоматически."}
       </p>}
       {queue?.state === "delayed" && <p role="status" className="mb-4 rounded-xl bg-amber-50 p-4">
-        {isUk ? "Video creation is taking longer than usual." : "Сейчас подготовка видео занимает больше времени, чем обычно."}
+        {isUk ? "Зараз створення відео триває довше, ніж зазвичай." : "Сейчас подготовка видео занимает больше времени, чем обычно."}
       </p>}
       <fieldset disabled={loadedFor !== configKey || !queue || queue.state === "offline"} className="min-w-0">
         <DynamicVideoForm
