@@ -2,7 +2,19 @@ export async function registerNodeWorkers() {
   const dedicatedVideoWorker = process.env.VIDEO_WORKER === "true";
   if (dedicatedVideoWorker) {
     const { getDb } = await import("./lib/db");
-    await getDb();
+    // Docker may restart the worker before PostgreSQL is ready. A rejected
+    // Next.js registration hook can leave the process alive without a poller.
+    let delayMs = 1000;
+    for (;;) {
+      try {
+        await getDb();
+        break;
+      } catch (error) {
+        console.error(`[video-worker] Database initialization failed, retrying in ${delayMs}ms`, error);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        delayMs = Math.min(delayMs * 2, 15_000);
+      }
+    }
   }
   if (
     dedicatedVideoWorker ||
