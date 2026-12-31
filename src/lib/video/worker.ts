@@ -6,7 +6,7 @@ import { processAlbumAssembly } from "./album-queue";
 
 const MAX_ATTEMPTS = 2;
 
-export async function processNextVideoJob(): Promise<boolean> {
+export async function processNextVideoJob(onPoll?: (id?: string) => Promise<void>): Promise<boolean> {
   const pool = await getDb();
   const client = await pool.connect();
   // Losing the session releases the lock. Exit so Docker stops any child renderer
@@ -46,6 +46,7 @@ export async function processNextVideoJob(): Promise<boolean> {
       ORDER BY j.enqueued_at, j.order_id
       LIMIT 1
     `);
+    await onPoll?.(job?.order_id);
     if (!job) return false;
     if (job.product_type === "photo_album") {
       await processAlbumAssembly(client, job, MAX_ATTEMPTS);
@@ -65,7 +66,8 @@ export async function processNextVideoJob(): Promise<boolean> {
           await runVideoPipeline(orderId, payload);
         } catch (error) {
           console.error(`[video:${orderId}]`, error);
-          if (job.attempts + 1 < MAX_ATTEMPTS) {
+          const permanent = error instanceof Error && "permanentTtsFailure" in error && error.permanentTtsFailure;
+          if (!permanent && job.attempts + 1 < MAX_ATTEMPTS) {
             await updateOrderProgress(orderId, "queued", 5);
             await client.query("UPDATE app.video_jobs SET enqueued_at = NOW() WHERE order_id = $1", [orderId]);
             return true;

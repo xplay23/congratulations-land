@@ -83,6 +83,13 @@ async function ensureSchema(pool: Pool): Promise<void> {
 
         CREATE INDEX IF NOT EXISTS idx_app_video_jobs_queue ON app.video_jobs(enqueued_at, order_id);
         ALTER TABLE app.video_jobs ADD COLUMN IF NOT EXISTS album_manifest JSONB;
+        CREATE TABLE IF NOT EXISTS app.video_notices (
+          order_id TEXT PRIMARY KEY REFERENCES app.orders(id) ON DELETE CASCADE,
+          email TEXT,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          due_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          sent_at TIMESTAMPTZ
+        );
 
         CREATE TABLE IF NOT EXISTS app.email_auth_tokens (
           id TEXT PRIMARY KEY,

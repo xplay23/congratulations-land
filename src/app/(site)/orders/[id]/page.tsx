@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { VideoNotice } from "@/components/VideoContinuity";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
@@ -126,33 +127,64 @@ export default function OrderPage() {
   const [checkoutEmail, setCheckoutEmail] = useState<string>("");
   const [telegramInfo, setTelegramInfo] = useState<string | null>(null);
 
+  const request = useRef<AbortController | null>(null);
+  const [retry, setRetry] = useState(0);
   const fetchOrder = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 25000);
     try {
       const qs = new URLSearchParams({ locale: lang });
       if (accessToken) qs.set("token", accessToken);
-      const res = await fetch(`/api/orders/${orderId}?${qs}`, { cache: "no-store" });
+      const res = await fetch(`/api/orders/${orderId}?${qs}`, { cache: "no-store", signal: controller.signal });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Order not found");
-      setOrder(data);
-      if (data.customerEmail && !checkoutEmail) {
-        setCheckoutEmail(data.customerEmail);
+      if (request.current !== controller) return;
+      if (res.status === 403 || res.status === 404) {
+        setRetry(0);
+        setOrder(null);
+        setLoadError(data.error || "Order not found");
+        return;
       }
-    } catch (e) {
-      setLoadError(e instanceof Error ? e.message : "Failed loading order");
+      if (!res.ok) throw new Error(data.error || "Order not found");
+      setLoadError(null);
+      setRetry(0);
+      setOrder(data);
+      if (data.customerEmail) setCheckoutEmail(prev => prev || data.customerEmail);
+    } catch {
+      if (request.current !== controller) return;
+      setRetry(n => n + 1);
+      setLoadError(lang === "ru" ? "Нет связи с сервером. Повторяем запрос автоматически." : "Connection interrupted. Retrying automatically.");
+    } finally {
+      clearTimeout(timeout);
+      if (request.current === controller) request.current = null;
     }
-  }, [orderId, accessToken, checkoutEmail, lang]);
+  }, [orderId, accessToken, lang]);
 
   useEffect(() => {
+    setOrder(null);
+    setCheckoutEmail("");
+    setRetry(0);
+    setLoadError(null);
     void fetchOrder();
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
   }, [fetchOrder]);
 
   useEffect(() => {
-    if (!order || order.status !== "generating") return;
-    const timer = setInterval(() => {
-      void fetchOrder();
-    }, 2000);
-    return () => clearInterval(timer);
-  }, [order, fetchOrder]);
+    if (!retry && order?.status !== "generating") return;
+    const refresh = () => { if (!request.current) void fetchOrder(); };
+    const timer = setTimeout(refresh, retry ? Math.min(15000, 2000 * retry) : 2000);
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [order, fetchOrder, retry]);
 
   const startEditPage = (p: SafeStoryPage) => {
     setEditingPage(p.pageNumber);
@@ -351,7 +383,7 @@ export default function OrderPage() {
   };
 
   /* ── Load Error ──────────────────────────────────────────────────────── */
-  if (loadError) {
+  if (loadError && !order) {
     return (
       <div className="mx-auto max-w-[520px] py-14">
         <div className="space-y-4 rounded-[28px] border border-rose-200 bg-[var(--color-surface)] p-7 text-center shadow-[var(--shadow-card)]">
@@ -362,6 +394,9 @@ export default function OrderPage() {
             {isUk ? "Не вдалося відкрити замовлення" : "Не удалось открыть заказ"}
           </h1>
           <p className="text-sm text-[var(--color-ink-2)]">{loadError}</p>
+          <button type="button" className="underline" onClick={() => void fetchOrder()}>
+            {isUk ? "Retry" : "Повторить"}
+          </button>
           <div className="pt-1">
             <Link href={l("/")} className="btn-primary px-6 py-3 text-sm">
               {isUk ? "На головну" : "На главную"}
@@ -398,7 +433,7 @@ export default function OrderPage() {
 
   /* ── STATE 1: GENERATING ─────────────────────────────────────────────── */
   if (order.status === "generating") {
-    const pct = Math.max(6, Math.min(99, order.progressPercent || 10));
+    const pct = Math.max(1, Math.min(99, order.progressPercent || 10));
     const isFinalizingBook =
       isStorybook && order.result?.generationStage === "finalizing";
 
@@ -532,6 +567,8 @@ export default function OrderPage() {
             </div>
           </div>
 
+          {loadError && <p role="status" className="text-sm">{loadError}</p>}
+          {!isStorybook && <VideoNotice key={orderId} id={orderId} />}
           {/* Human 3-step checklist */}
           <ul className="space-y-3 border-t border-[var(--color-rule-2)] pt-4">
             {stages.map((st, idx) => {

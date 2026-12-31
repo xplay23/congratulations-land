@@ -1,4 +1,5 @@
 import "../globals.css";
+import { RecentVideos } from "@/components/VideoContinuity";
 import { Nunito, Onest } from "next/font/google";
 import { LanguageProvider } from "@/components/LanguageContext";
 import { PricingProvider } from "@/components/PricingContext";
@@ -54,6 +55,7 @@ export default async function RootLayout({
           <PricingProvider initialPricing={initialPricing} santaOffer={santaOffer}>
             <SiteHeader shell={shell} />
             <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-6 pt-4 sm:px-6 sm:pb-8 sm:pt-5">
+              <RecentVideos />
               {children}
             </main>
             <SiteFooter shell={shell} />

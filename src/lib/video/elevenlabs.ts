@@ -48,6 +48,7 @@ async function callElevenLabsTts(
     `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
     {
       method: "POST",
+      signal: AbortSignal.timeout(45_000),
       headers: {
         "xi-api-key": apiKey,
         "Content-Type": "application/json",
@@ -115,12 +116,16 @@ export async function synthesizeElevenLabsBuffer(
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(
-      `ElevenLabs TTS failed (${res.status}): ${errText.slice(0, 220)}`
+    throw Object.assign(
+      new Error(`ElevenLabs TTS failed (${res.status}): ${errText.slice(0, 220)}`),
+      { permanentTtsFailure: [400, 401, 402, 403, 404, 422].includes(res.status) }
     );
   }
 
   const buffer = Buffer.from(await res.arrayBuffer());
+  if (!buffer.length || !/^(audio\/|application\/octet-stream)/i.test(res.headers.get("content-type") || "")) {
+    throw new Error("ElevenLabs returned invalid audio");
+  }
   return {
     buffer,
     voiceIdUsed: voiceId,

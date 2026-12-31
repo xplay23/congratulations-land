@@ -23,10 +23,27 @@ export async function registerNodeWorkers() {
     const runtime = globalThis as typeof globalThis & { videoWorkerTimer?: NodeJS.Timeout };
     if (!runtime.videoWorkerTimer) {
       const { processNextVideoJob } = await import("./lib/video/worker");
+      const { setRuntimeState } = await import("./lib/db");
+      const { Worker } = await import("node:worker_threads");
+      const watchdog = dedicatedVideoWorker && process.env.NODE_ENV === "production"
+        ? new Worker(process.cwd() + "/scripts/video-watchdog.cjs")
+        : null;
+      watchdog?.unref();
+      let lastIdle = 0;
+      const pulse = async (id?: string) => {
+        if (!id && Date.now() - lastIdle < 10_000) {
+          watchdog?.postMessage(false);
+          return;
+        }
+        await setRuntimeState("video:pulse", id || "idle");
+        lastIdle = id ? 0 : Date.now();
+        watchdog?.postMessage(Boolean(id));
+      };
       const poll = async () => {
         let processed = false;
         try {
-          processed = await processNextVideoJob();
+          processed = await processNextVideoJob(dedicatedVideoWorker ? pulse : undefined);
+          if (processed && dedicatedVideoWorker) await pulse();
         } catch (error) {
           console.error("[video-worker] Queue poll failed", error);
         } finally {
@@ -39,6 +56,22 @@ export async function registerNodeWorkers() {
     }
   }
   if (dedicatedVideoWorker) return;
+  if (process.env.NODE_ENV === "production") {
+    const { monitorQueue } = await import("./lib/video/monitor");
+    const { deliverVideoNotices } = await import("./lib/video/notices");
+    for (const task of [monitorQueue, deliverVideoNotices]) {
+      const run = async () => {
+        try {
+          await task();
+        } catch {
+          console.error("[video-monitor] Background task failed", task.name);
+        } finally {
+          setTimeout(run, 15_000).unref();
+        }
+      };
+      setTimeout(run, 15_000).unref();
+    }
+  }
   const { tickPhotoOrders } = await import("./lib/photo-animation/orders");
   const { tickPhotoAlbums } = await import("./lib/photo-album/orders");
   const runtime = globalThis as typeof globalThis & {

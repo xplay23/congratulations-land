@@ -10,9 +10,13 @@ import { getCmsServiceBySlug, getCmsVariationBySlug } from "@/lib/cms-content";
 import { getPublicVideoTemplateConfig } from "@/lib/video/public-template";
 import { validateDynamicVideoSubmission } from "@/lib/video/form-config";
 import type { ChildGender, VideoOrderPayload } from "@/lib/types";
+import { readQueue } from "@/lib/video/monitor";
 
 export async function POST(req: NextRequest) {
   try {
+    if ((await readQueue()).state === "offline") {
+      return NextResponse.json({ error: "Video generation is temporarily unavailable.", code: "offline" }, { status: 503 });
+    }
     const pricing = await getPricingConfig();
     if (!pricing.services.video?.enabled) {
       return NextResponse.json(

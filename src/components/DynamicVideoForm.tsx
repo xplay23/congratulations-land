@@ -342,6 +342,7 @@ export function DynamicVideoForm({
       const data = await res.json();
       if (!res.ok) {
         if (data.fieldKey) setErrorField(data.fieldKey);
+        if (data.code === "offline" && !isUk) throw new Error("Создание видео временно недоступно. Попробуйте ещё раз позже.");
         throw new Error(data.error || "Failed creating video order");
       }
       router.push(l(`/orders/${data.orderId}`));

@@ -2,6 +2,7 @@
 
 import { DemoVideo } from "@/components/DemoVideo";
 import { useEffect, useMemo, useState } from "react";
+import { useVideoStatus } from "@/components/VideoContinuity";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
@@ -146,6 +147,7 @@ export default function CreateVideoPage() {
   const [loadedFor, setLoadedFor] = useState("");
   const [serviceBasePriceUah, setServiceBasePriceUah] = useState<number | null>(null);
   const videoLang = lang;
+  const queue = useVideoStatus(true);
   const configKey = videoLang + ":" + serviceSlug;
 
   function selectVariation(slug: string) {
@@ -303,7 +305,13 @@ export default function CreateVideoPage() {
             src={selectedVariation.demoVideoUrl} />
         </details>
       )}
-      <fieldset disabled={loadedFor !== configKey} className="min-w-0">
+      {queue?.state === "offline" && <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-4">
+        {isUk ? "Video creation is temporarily unavailable. This page will check again automatically." : "Создание видео временно недоступно. Страница проверит доступность автоматически."}
+      </p>}
+      {queue?.state === "delayed" && <p role="status" className="mb-4 rounded-xl bg-amber-50 p-4">
+        {isUk ? "Video creation is taking longer than usual." : "Сейчас подготовка видео занимает больше времени, чем обычно."}
+      </p>}
+      <fieldset disabled={loadedFor !== configKey || !queue || queue.state === "offline"} className="min-w-0">
         <DynamicVideoForm
           key={activeTemplate.slug}
           template={activeTemplate}

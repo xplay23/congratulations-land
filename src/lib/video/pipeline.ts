@@ -224,6 +224,7 @@ async function runTemplateVideoPipeline(opts: {
           .digest("hex");
         const mp3Path = path.join(audioDir, `dyn_${digest}.mp3`);
         if (!fs.statSync(mp3Path, { throwIfNoEntry: false })?.size) {
+          if (performance.now() - ttsStart > 120_000) throw new Error("Voice generation deadline exceeded");
           const tts = await synthesizeElevenLabsBuffer({ ...speech, cmsConfig: baseCmsConfig });
           costTracker.addElevenLabsUsage(`video_tts_${vl.id}`, tts.charCount, tts.modelIdUsed);
           fs.writeFileSync(mp3Path + ".part", tts.buffer);
